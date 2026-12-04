@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest>=8.2
+ruff>=0.5
+# RAGAS document eval (eval/ragas_eval.py); judge = Gemini via its OpenAI-compatible endpoint
+ragas==0.4.4
+langchain-openai==1.8.5
+langchain-community==0.4.2

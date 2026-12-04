@@ -1,0 +1,69 @@
+{
+  "fundsense": {
+    "n": 100,
+    "sql_result_accuracy_exact": 1.0,
+    "sql_recall": 1.0,
+    "multistep_exact": 0.8667,
+    "calculation_accuracy": 1.0,
+    "retrieval_recall_at_5": 0.92,
+    "rag_faithfulness": 0.94,
+    "citation_correctness": 0.24,
+    "hallucination_rate": 0.0,
+    "correct_refusals": 1.0,
+    "latency_p50_s": 13.617,
+    "latency_p95_s": 29.859,
+    "avg_tokens_per_query": 2142.59,
+    "doc_answer_key_phrases": 0.96,
+    "evidence_at_5": 1.0,
+    "citation_support": 0.92,
+    "ragas": {
+      "ragas_version": "0.4.4",
+      "judges": {
+        "groq:openai/gpt-oss-120b": 20,
+        "groq:qwen/qwen3.8-27b": 5
+      },
+      "embeddings": "BAAI/bge-small-en-v1.5",
+      "n_questions": 25,
+      "n_scored": 25,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9685,
+      "llm_context_precision_with_reference": 0.8254,
+      "context_recall": 0.848,
+      "scored_per_metric": {
+        "faithfulness": 25,
+        "answer_relevancy": 25,
+        "llm_context_precision_with_reference": 25,
+        "context_recall": 25
+      },
+      "unscored": {},
+      "run": "20261204-191123"
+    }
+  },
+  "baseline": {
+    "n": 100,
+    "sql_result_accuracy_exact": 0.1667,
+    "sql_recall": 0.3449,
+    "multistep_exact": 0.0,
+    "calculation_accuracy": 0.0,
+    "retrieval_recall_at_5": null,
+    "rag_faithfulness": null,
+    "citation_correctness": null,
+    "hallucination_rate": 0.28,
+    "correct_refusals": 0.1,
+    "latency_p50_s": 8.194,
+    "latency_p95_s": 14.087,
+    "avg_tokens_per_query": 338.1,
+    "doc_answer_key_phrases": 0.64
+  },
+  "sources": {
+    "fundsense": {
+      "20261204-173922": 30,
+      "20261204-191123": 25,
+      "20261203-234211": 30,
+      "20261204-182530": 15
+    },
+    "baseline": {
+      "20261203-234211": 100
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# secrets
+.env
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# data (downloaded, never committed)
+data/raw/
+data/pdfs/*.pdf
+# eval run dumps
+eval/results/
+# archives, logs
+*.tar.gz
+*.zip
+*.log

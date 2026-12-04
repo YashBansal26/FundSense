@@ -1,0 +1,45 @@
+# Which schemes FundSense tracks. All are AMFI "Direct Plan - Growth" schemes
+# selected from AMFI's own scheme list (NAVAll.txt); nothing here is invented.
+max_schemes: 150
+
+# SEBI equity sub-categories as AMFI labels them in NAVAll.txt section headers,
+# mapped to the Nifty TRI used as the comparison benchmark for that category.
+# NOTE: this is a category-level benchmark proxy, not necessarily each fund's
+# official SID benchmark. The UI and answers say so.
+categories:
+  "Large Cap Fund": "NIFTY 100"
+  "Flexi Cap Fund": "NIFTY 500"
+  "Mid Cap Fund": "NIFTY MIDCAP 150"
+  "Small Cap Fund": "NIFTY SMALLCAP 250"
+  "Large & Mid Cap Fund": "NIFTY LARGEMIDCAP 250"
+  "Multi Cap Fund": "NIFTY500 MULTICAP 50:25:25"
+  "ELSS": "NIFTY 500"
+  "Focused Fund": "NIFTY 500"
+  "Value Fund": "NIFTY 500"
+
+# Extra indices to load (TRI) even if no category maps to them.
+extra_indices:
+  - "NIFTY 50"
+
+# AMCs in priority order (used to stay within max_schemes). Names must match
+# the AMC header lines in AMFI's NAVAll.txt.
+amcs:
+  - "SBI Mutual Fund"
+  - "ICICI Prudential Mutual Fund"
+  - "HDFC Mutual Fund"
+  - "Nippon India Mutual Fund"
+  - "Kotak Mahindra Mutual Fund"
+  - "Aditya Birla Sun Life Mutual Fund"
+  - "PPFAS Mutual Fund"
+  - "Axis Mutual Fund"
+  - "UTI Mutual Fund"
+  - "Mirae Asset Mutual Fund"
+  - "DSP Mutual Fund"
+  - "Tata Mutual Fund"
+  - "Motilal Oswal Mutual Fund"
+  - "Canara Robeco Mutual Fund"
+  - "Franklin Templeton Mutual Fund"
+  - "HSBC Mutual Fund"
+  - "Bandhan Mutual Fund"
+  - "quant Mutual Fund"
+  - "Edelweiss Mutual Fund"

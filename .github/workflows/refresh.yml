@@ -1,0 +1,26 @@
+name: Weekly NAV refresh
+on:
+  schedule:
+    - cron: "30 2 * * 1"   # Mondays 08:00 IST
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RISK_FREE_RATE: ${{ vars.RISK_FREE_RATE || '0.065' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: |
+          grep -v sentence-transformers requirements.txt > /tmp/req.txt
+          pip install -r /tmp/req.txt
+      - name: Refresh schemes, NAVs, TER, Nifty TRI and metrics
+        run: |
+          python -m fundsense.ingest.amfi_schemes
+          python -m fundsense.ingest.amfi_nav_history || python -m fundsense.ingest.amfi_nav_history --source mfapi
+          python -m fundsense.ingest.amfi_ter --years 1
+          python -m fundsense.ingest.nifty
+          python -m fundsense.metrics.service

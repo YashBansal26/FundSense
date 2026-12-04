@@ -1,0 +1,231 @@
+# SIDs and KIMs indexed for document Q&A. Each entry must point to the official
+# PDF on the AMC's website (or SEBI's). `scheme_code` links it to the schemes table.
+# Fill with `python -m fundsense.ingest.documents --download` after adding entries,
+# or drop the PDF into data/pdfs/ with the file name given in `file`.
+#
+# - scheme_code: 122639
+#   fund_name: Parag Parikh Flexi Cap Fund
+#   doc_type: SID            # SID or KIM
+#   url: https://amc.example/official.pdf
+#   doc_date: 2026-06-30
+#   file: 122639_SID.pdf
+#
+# Every URL below is the AMC's own website, checked on 2026-12-03: the PDF was downloaded and its
+# cover page read to confirm the scheme name and the 'dated ...' line recorded as doc_date.
+documents:
+- scheme_code: 122639
+  fund_name: Parag Parikh Flexi Cap Fund
+  doc_type: SID
+  url: https://amc.ppfas.com/downloads/parag-parikh-flexi-cap-fund/SID_PPFCF.pdf
+  doc_date: '2026-11-30'
+  file: 122639_SID.pdf
+- scheme_code: 122639
+  fund_name: Parag Parikh Flexi Cap Fund
+  doc_type: KIM
+  url: https://amc.ppfas.com/downloads/parag-parikh-flexi-cap-fund/KIM_PPFCF.pdf
+  doc_date: '2026-11-30'
+  file: 122639_KIM.pdf
+- scheme_code: 147481
+  fund_name: Parag Parikh ELSS Tax Saver Fund
+  doc_type: SID
+  url: https://amc.ppfas.com/downloads/parag-parikh-tax-saver-fund/sid-parag-parikh-tax-saver-fund.pdf
+  doc_date: '2026-11-30'
+  file: 147481_SID.pdf
+- scheme_code: 154155
+  fund_name: Parag Parikh Large Cap Fund
+  doc_type: SID
+  url: https://amc.ppfas.com/downloads/parag-parikh-large-cap-fund/sid-parag-parikh-large-cap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 154155_SID.pdf
+- scheme_code: 154155
+  fund_name: Parag Parikh Large Cap Fund
+  doc_type: KIM
+  url: https://amc.ppfas.com/downloads/parag-parikh-large-cap-fund/kim-parag-parikh-large-cap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 154155_KIM.pdf
+- scheme_code: 118955
+  fund_name: HDFC Flexi Cap Fund
+  doc_type: SID
+  url: https://files.hdfcfund.com/s3fs-public/SID/2026-11/SID_HDFC%20Flexi%20Cap%20Fund%20dated%20November%2025%2C%202026_0.pdf
+  doc_date: '2026-11-25'
+  file: 118955_SID.pdf
+- scheme_code: 118955
+  fund_name: HDFC Flexi Cap Fund
+  doc_type: KIM
+  url: https://files.hdfcfund.com/s3fs-public/KIM/2026-11/KIM_HDFC%20Flexi%20Cap%20Fund%20dated%20November%2025%2C%202026_0.pdf
+  doc_date: '2026-11-25'
+  file: 118955_KIM.pdf
+- scheme_code: 130503
+  fund_name: HDFC Small Cap Fund
+  doc_type: SID
+  url: https://files.hdfcfund.com/s3fs-public/SID/2026-11/SID_HDFC%20Small%20Cap%20Fund%20dated%20November%2025%2C%202026.pdf
+  doc_date: '2026-11-25'
+  file: 130503_SID.pdf
+- scheme_code: 118935
+  fund_name: HDFC Value Fund
+  doc_type: SID
+  url: https://files.hdfcfund.com/s3fs-public/SID/2026-11/SID_HDFC%20Value%20Fund%20dated%20November%2025%2C%202026.pdf
+  doc_date: '2026-11-25'
+  file: 118935_SID.pdf
+- scheme_code: 118935
+  fund_name: HDFC Value Fund
+  doc_type: KIM
+  url: https://files.hdfcfund.com/s3fs-public/KIM/2026-11/KIM_HDFC%20Value%20Fund%20dated%20November%2025%2C%202026.pdf
+  doc_date: '2026-11-25'
+  file: 118935_KIM.pdf
+- scheme_code: 125497
+  fund_name: SBI Small Cap Fund
+  doc_type: SID
+  url: https://www.sbimf.com/docs/default-source/sif-forms/sid---sbi-small-cap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 125497_SID.pdf
+- scheme_code: 125497
+  fund_name: SBI Small Cap Fund
+  doc_type: KIM
+  url: https://www.sbimf.com/docs/default-source/sif-forms/kim---sbi-small-cap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 125497_KIM.pdf
+- scheme_code: 119718
+  fund_name: SBI Flexicap Fund
+  doc_type: SID
+  url: https://www.sbimf.com/docs/default-source/sif-forms/sid---sbi-flexicap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 119718_SID.pdf
+- scheme_code: 119716
+  fund_name: SBI Midcap Fund
+  doc_type: SID
+  url: https://www.sbimf.com/docs/default-source/sif-forms/sid---sbi-midcap-fund.pdf
+  doc_date: '2026-11-30'
+  file: 119716_SID.pdf
+- scheme_code: 119727
+  fund_name: SBI Focused Fund
+  doc_type: SID
+  url: https://www.sbimf.com/docs/default-source/sif-forms/sid---sbi-focused-fund.pdf
+  doc_date: '2026-11-30'
+  file: 119727_SID.pdf
+- scheme_code: 145206
+  fund_name: Tata Small Cap Fund
+  doc_type: SID
+  url: https://www.tatamutualfund.com/system/files/2026-12/Tata%20Small%20Cap%20Fund%20-%20SID.pdf
+  doc_date: '2026-11-30'
+  file: 145206_SID.pdf
+- scheme_code: 144546
+  fund_name: Tata Flexi Cap Fund
+  doc_type: SID
+  url: https://www.tatamutualfund.com/system/files/2026-11/SID_Tata_Flexi_Cap_Fund.pdf
+  doc_date: '2026-11-30'
+  file: 144546_SID.pdf
+- scheme_code: 119178
+  fund_name: Tata Mid Cap Fund
+  doc_type: SID
+  url: https://www.tatamutualfund.com/system/files/2026-12/Tata%20Mid%20Cap%20Fund%20SID%20dated%2030.11.26.pdf
+  doc_date: '2026-11-30'
+  file: 119178_SID.pdf
+- scheme_code: 147757
+  fund_name: Tata Focused Fund
+  doc_type: SID
+  url: https://www.tatamutualfund.com/system/files/2026-11/SID_Tata%20Focused%20Fund.pdf
+  doc_date: '2026-11-30'
+  file: 147757_SID.pdf
+- scheme_code: 147757
+  fund_name: Tata Focused Fund
+  doc_type: KIM
+  url: https://www.tatamutualfund.com/system/files/2026-11/KIM_Tata%20Focused%20Fund%20dated%2030.11.2026.pdf
+  doc_date: '2026-11-30'
+  file: 147757_KIM.pdf
+- scheme_code: 119160
+  fund_name: Tata Large Cap Fund
+  doc_type: SID
+  url: https://www.tatamutualfund.com/system/files/2026-12/Tata%20Large%20Cap%20Fund%20-%20SID.pdf
+  doc_date: '2026-11-30'
+  file: 119160_SID.pdf
+- scheme_code: 118668
+  fund_name: Nippon India Growth Mid Cap Fund
+  doc_type: SID
+  url: https://mf.nipponindiaim.com/InvestorServices/SIDEquity/NipponIndia-Growth-Mid-Cap-Fund.pdf
+  doc_date: '2026-11-30'
+  file: 118668_SID.pdf
+- scheme_code: 118784
+  fund_name: Nippon India Value Fund
+  doc_type: SID
+  url: https://mf.nipponindiaim.com/InvestorServices/SIDEquity/NipponIndia-Value-Fund.pdf
+  doc_date: '2026-11-30'
+  file: 118784_SID.pdf
+- scheme_code: 118650
+  fund_name: Nippon India Multi Cap Fund
+  doc_type: SID
+  url: https://mf.nipponindiaim.com/InvestorServices/SIDEquity/NipponIndia-Multi-Cap-Fund.pdf
+  doc_date: '2026-11-30'
+  file: 118650_SID.pdf
+- scheme_code: 118678
+  fund_name: Nippon India Vision Large & Mid Cap Fund
+  doc_type: SID
+  url: https://mf.nipponindiaim.com/InvestorServices/SIDEquity/NipponIndia-Vision-Large-and-Mid-Cap-Fund.pdf
+  doc_date: '2026-11-30'
+  file: 118678_SID.pdf
+- scheme_code: 129046
+  fund_name: Motilal Oswal Flexi Cap Fund
+  doc_type: SID
+  url: https://www.motilaloswalmf.com/content/dam/motilal-mf/downloads/mf/sid/2026/nov/SID%20-%20Motilal%20Oswal%20Flexi%20Cap%20Fund.pdf
+  doc_date: '2026-11-26'
+  file: 129046_SID.pdf
+- scheme_code: 152237
+  fund_name: Motilal Oswal Small Cap Fund
+  doc_type: SID
+  url: https://www.motilaloswalmf.com/content/dam/motilal-mf/downloads/mf/sid/2026/nov/SID%20-%20Motilal%20Oswal%20Small%20Cap%20Fund.pdf
+  doc_date: '2026-11-26'
+  file: 152237_SID.pdf
+- scheme_code: 133386
+  fund_name: Motilal Oswal ELSS Tax Saver Fund
+  doc_type: SID
+  url: https://www.motilaloswalmf.com/content/dam/motilal-mf/downloads/mf/sid/2026/nov/SID%20-%20Motilal%20Oswal%20ELSS%20Tax%20Saver%20Fund.pdf
+  doc_date: '2026-11-26'
+  file: 133386_SID.pdf
+- scheme_code: 118531
+  fund_name: Franklin India Large Cap Fund
+  doc_type: SID
+  url: https://www.franklintempletonindia.com/download/en-in/open-end-dvsfd-equity-schemes/7b15ab4e-d29b-4465-b44f-51d06f8b9cf5/4614-A-prospectus-it1ykmue-en-in.pdf
+  doc_date: '2026-11-30'
+  file: 118531_SID.pdf
+- scheme_code: 120828
+  fund_name: quant Small Cap Fund
+  doc_type: SID
+  url: https://quantmutual.com/Admin/SIDPdf/SID%20quant%20Small%20Cap%20Fund%20March%202026.pdf
+  doc_date: '2026-07-06'
+  file: 120828_SID.pdf
+- scheme_code: 120823
+  fund_name: quant Multi Cap Fund
+  doc_type: SID
+  url: https://www.quantmutual.com/Admin/SIDPdf/SID_quant_Multi_Cap_Fund_september_2025.pdf
+  doc_date: '2025-11-27'
+  file: 120823_SID.pdf
+- scheme_code: 118825
+  fund_name: Mirae Asset Large Cap Fund
+  doc_type: SID
+  url: https://www.miraeassetmf.co.in/docs/default-source/sid/sid-mirae-asset-largecap-fund_21112025.pdf
+  doc_date: '2025-11-20'
+  file: 118825_SID.pdf
+- scheme_code: 148595
+  fund_name: DSP Value Fund
+  doc_type: SID
+  url: https://www.dspim.com/media/pages/downloads/ee79c1fc30-1764344648/sid-dsp-value-fund-nov25.pdf
+  doc_date: '2025-11-28'
+  file: 148595_SID.pdf
+- scheme_code: 152310
+  fund_name: DSP Multicap Fund
+  doc_type: SID
+  url: https://www.dspim.com/media/pages/downloads/1de945554f-1764344593/sid-dsp-multicap-fund-nov25.pdf
+  doc_date: '2025-11-28'
+  file: 152310_SID.pdf
+- scheme_code: 118278
+  fund_name: Canara Robeco Large and Mid Cap Fund
+  doc_type: SID
+  url: https://www.canararobeco.com/wp-content/uploads/2025/11/SID-%E2%80%93-Canara-Robeco-Large-and-Mid-Cap-Fund.pdf
+  doc_date: '2025-11-28'
+  file: 118278_SID.pdf
+- scheme_code: 119544
+  fund_name: Aditya Birla Sun Life ELSS Tax Saver Fund
+  doc_type: KIM
+  url: https://mutualfund.adityabirlacapital.com/-/media/bsl/files/resources/forms/applicationforms/kim---aditya-birla-sun-life-elss-tax-saver-fund--281125.pdf
+  doc_date: '2025-11-28'
+  file: 119544_KIM.pdf

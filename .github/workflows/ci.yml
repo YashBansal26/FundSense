@@ -1,0 +1,35 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: fundsense, POSTGRES_PASSWORD: fundsense, POSTGRES_DB: fundsense }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fundsense" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://fundsense:fundsense@localhost:5432/fundsense
+      READONLY_DATABASE_URL: postgresql://fundsense_ro:fundsense_ro@localhost:5432/fundsense
+      SQL_DATABASE_URL: postgresql://fundsense_sql:fundsense_sql@localhost:5432/fundsense
+      FUNDSENSE_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Install (without torch; embeddings are not needed for tests)
+        run: |
+          grep -v sentence-transformers requirements.txt > /tmp/req.txt
+          pip install -r /tmp/req.txt pytest ruff
+      - name: Create schema and roles
+        env: { PGPASSWORD: fundsense, POSTGRES_USER: fundsense, POSTGRES_DB: fundsense }
+        run: |
+          psql -h localhost -U fundsense -d fundsense -f db/init/001_schema.sql
+          PGHOST=localhost bash db/init/002_roles.sh
+      - run: ruff check fundsense tests eval
+      - run: pytest -q

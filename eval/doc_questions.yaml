@@ -1,0 +1,219 @@
+# 25 document-retrieval questions, written by reading the ingested SIDs/KIMs (checked 2026-12-03).
+# Pages are 1-based physical PDF pages, as stored in chunks.page.
+# Each needs the fund, the document type and the page(s) where the answer is,
+# plus key phrases that a faithful answer should contain.
+#
+# - id: doc-01
+#   question: "What is the investment objective of Parag Parikh Flexi Cap Fund?"
+#   scheme_code: 122639
+#   doc_type: SID
+#   pages: [3]
+#   key_phrases: ["long-term capital appreciation"]
+- id: doc-01
+  question: What is the investment objective of Parag Parikh Flexi Cap Fund?
+  scheme_code: 122639
+  doc_type: SID
+  pages:
+  - 5
+  key_phrases:
+  - long-term capital growth
+- id: doc-02
+  question: What exit load applies to Parag Parikh Flexi Cap Fund?
+  scheme_code: 122639
+  doc_type: SID
+  pages:
+  - 8
+  key_phrases:
+  - 10%
+  - 365 days
+- id: doc-03
+  question: What is the minimum fresh purchase amount for Parag Parikh Flexi Cap Fund?
+  scheme_code: 122639
+  doc_type: SID
+  pages:
+  - 9
+  key_phrases:
+  - 1,000
+- id: doc-04
+  question: Who are the fund managers of Parag Parikh Flexi Cap Fund?
+  scheme_code: 122639
+  doc_type: KIM
+  pages:
+  - 16
+  key_phrases:
+  - Rajeev Thakkar
+- id: doc-05
+  question: What is the lock-in period of Parag Parikh ELSS Tax Saver Fund?
+  scheme_code: 147481
+  doc_type: SID
+  pages:
+  - 5
+  - 8
+  key_phrases:
+  - lock-in
+  - years
+- id: doc-06
+  question: Which benchmark index does Parag Parikh Large Cap Fund use?
+  scheme_code: 154155
+  doc_type: KIM
+  pages:
+  - 12
+  key_phrases:
+  - Nifty 100
+- id: doc-07
+  question: Does Parag Parikh Large Cap Fund charge an exit load?
+  scheme_code: 154155
+  doc_type: SID
+  pages:
+  - 8
+  key_phrases:
+  - nil
+- id: doc-08
+  question: What is the benchmark of HDFC Flexi Cap Fund?
+  scheme_code: 118955
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - NIFTY 500
+- id: doc-09
+  question: What exit load does HDFC Flexi Cap Fund charge on early redemption?
+  scheme_code: 118955
+  doc_type: SID
+  pages:
+  - 5
+  key_phrases:
+  - 1 year
+- id: doc-10
+  question: What is the benchmark of HDFC Small Cap Fund?
+  scheme_code: 130503
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - BSE 250 SmallCap
+- id: doc-11
+  question: What is the investment objective of HDFC Value Fund?
+  scheme_code: 118935
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - undervalued stocks
+- id: doc-12
+  question: What is the target asset allocation in the objective of Aditya Birla Sun Life ELSS Tax Saver Fund?
+  scheme_code: 119544
+  doc_type: KIM
+  pages:
+  - 2
+  key_phrases:
+  - 80% equity
+- id: doc-13
+  question: What is the benchmark of SBI Small Cap Fund?
+  scheme_code: 125497
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - BSE 250
+- id: doc-14
+  question: Which index is SBI Flexicap Fund benchmarked against?
+  scheme_code: 119718
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - BSE 500
+- id: doc-15
+  question: What is the benchmark of SBI Midcap Fund?
+  scheme_code: 119716
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - Midcap 150
+- id: doc-16
+  question: What kind of portfolio does SBI Focused Fund aim to hold according to its investment objective?
+  scheme_code: 119727
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - concentrated portfolio
+- id: doc-17
+  question: What is the exit load of Tata Large Cap Fund?
+  scheme_code: 119160
+  doc_type: SID
+  pages:
+  - 5
+  key_phrases:
+  - 0.50%
+  - 30 days
+- id: doc-18
+  question: What is the exit load of Tata Flexi Cap Fund?
+  scheme_code: 144546
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - 0.50%
+  - 30 days
+- id: doc-19
+  question: What is the benchmark of Tata Small Cap Fund?
+  scheme_code: 145206
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - SmallCap 250
+- id: doc-20
+  question: What exit load applies to Nippon India Growth Mid Cap Fund?
+  scheme_code: 118668
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - 1%
+  - 1 month
+- id: doc-21
+  question: What is the benchmark of Nippon India Multi Cap Fund?
+  scheme_code: 118650
+  doc_type: SID
+  pages:
+  - 3
+  key_phrases:
+  - Multicap 50:25:25
+- id: doc-22
+  question: What exit load does Motilal Oswal Flexi Cap Fund charge?
+  scheme_code: 129046
+  doc_type: SID
+  pages:
+  - 7
+  key_phrases:
+  - 1%
+  - 365 days
+- id: doc-23
+  question: What is the minimum lumpsum investment in Motilal Oswal ELSS Tax Saver Fund?
+  scheme_code: 133386
+  doc_type: SID
+  pages:
+  - 10
+  key_phrases:
+  - '500'
+- id: doc-24
+  question: What exit load applies to quant Multi Cap Fund?
+  scheme_code: 120823
+  doc_type: SID
+  pages:
+  - 4
+  key_phrases:
+  - 15 days
+  - 1%
+- id: doc-25
+  question: What is the minimum SIP instalment for Mirae Asset Large Cap Fund?
+  scheme_code: 118825
+  doc_type: SID
+  pages:
+  - 5
+  key_phrases:
+  - '99'

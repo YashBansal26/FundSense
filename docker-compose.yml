@@ -1,0 +1,52 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fundsense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fundsense}
+      POSTGRES_DB: ${POSTGRES_DB:-fundsense}
+      READONLY_USER: ${READONLY_USER:-fundsense_ro}
+      READONLY_PASSWORD: ${READONLY_PASSWORD:-fundsense_ro}
+      SQL_USER: ${SQL_USER:-fundsense_sql}
+      SQL_PASSWORD: ${SQL_PASSWORD:-fundsense_sql}
+    ports: ["${DB_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-fundsense}"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fundsense}:${POSTGRES_PASSWORD:-fundsense}@db:5432/${POSTGRES_DB:-fundsense}
+      READONLY_DATABASE_URL: postgresql://${READONLY_USER:-fundsense_ro}:${READONLY_PASSWORD:-fundsense_ro}@db:5432/${POSTGRES_DB:-fundsense}
+      SQL_DATABASE_URL: postgresql://${SQL_USER:-fundsense_sql}:${SQL_PASSWORD:-fundsense_sql}@db:5432/${POSTGRES_DB:-fundsense}
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy } }
+
+  ui:
+    build: .
+    command: ["streamlit", "run", "fundsense/ui/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    environment:
+      API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on: [api]
+
+  # one-off: docker compose run --rm ingest
+  ingest:
+    build: .
+    profiles: ["jobs"]
+    env_file: .env
+    command: ["python", "-m", "fundsense.ingest.run_all"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fundsense}:${POSTGRES_PASSWORD:-fundsense}@db:5432/${POSTGRES_DB:-fundsense}
+    volumes:
+      - ./data:/app/data
+    depends_on: { db: { condition: service_healthy } }
+
+volumes:
+  pgdata:
