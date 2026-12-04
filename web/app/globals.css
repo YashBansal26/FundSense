@@ -534,13 +534,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .tilt:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(6px); }
 .stage.tilt:hover, .bright.tilt:hover, .example.tilt:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px); }
 
-.hero-3d { position: absolute; inset: 0; z-index: 1; opacity: 0; animation: fadein 2.2s .2s ease forwards; mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.5) 30%, #000 55%); }
-@keyframes fadein { to { opacity: 1; } }
-.hero-3d canvas { display: block; }
-.hero-legend { position: absolute; right: 24px; bottom: 16px; z-index: 2; text-align: right; display: grid; gap: 4px; font-size: 11px; color: var(--paper-3); max-width: 380px; }
-.hero-legend b { font-family: var(--serif); font-weight: 400; font-size: 26px; color: var(--lime); letter-spacing: -0.01em; line-height: 1; transition: opacity .4s; }
-@media (max-width: 860px) { .hero-legend { display: none; } }
-
 .c3d { border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, rgba(51, 140, 237, .06), transparent 60%); cursor: grab; }
 .c3d:active { cursor: grabbing; }
 .c3d-axis { font-family: var(--mono); font-size: 10.5px; color: var(--paper-3); white-space: nowrap; pointer-events: none; user-select: none; }

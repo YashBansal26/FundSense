@@ -1,18 +1,14 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import HeroLine from "@/components/HeroLine";
 import { Reveal } from "@/components/Motion";
 import Ticker from "@/components/Ticker";
 import { api, type ScatterPoint } from "@/lib/api";
 import { fmtDate, num, pct, shortAmc, shortName, useData } from "@/lib/format";
-import { use3D } from "@/lib/use3d";
 
-// three.js loads only on capable devices, after the page is interactive
-const Hero3D = dynamic(() => import("@/components/three/Hero3D"), { ssr: false });
 
 const STAGES = [
   {
@@ -66,9 +62,6 @@ const STAGES = [
 export default function Home() {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const can3d = use3D();
-  const [lit, setLit] = useState<{ c: string | null; n: number }>({ c: null, n: 0 });
-  const onCategory = useCallback((c: string | null, n: number) => setLit({ c, n }), []);
   const health = useData("health", api.health);
   const scatter = useData("scatter3", () => api.scatter(3));
 
@@ -88,16 +81,7 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        {can3d === false && <HeroLine />}
-        {can3d && scatter.data && (
-          <>
-            <Hero3D points={scatter.data} onCategory={onCategory} />
-            <div className="hero-legend mono">
-              <b key={lit.c ?? "all"} className="rise">{lit.c ?? "150 funds"}</b>
-              <span>{lit.c ? `${lit.n} funds lit up · ` : ""}every star is a real fund, placed by 3-year volatility, CAGR and max drawdown · size = Sharpe</span>
-            </div>
-          </>
-        )}
+        <HeroLine />
         <div className="wrap hero-inner">
           <p className="eyebrow rise">
             <b>●</b> Live on AMFI data · NAV as of {health.data?.nav_as_of ? fmtDate(health.data.nav_as_of) : "…"}
