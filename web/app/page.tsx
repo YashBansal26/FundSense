@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import HeroLine from "@/components/HeroLine";
+import HeroShowcase from "@/components/HeroShowcase";
 import { Reveal } from "@/components/Motion";
 import Ticker from "@/components/Ticker";
 import { api, type ScatterPoint } from "@/lib/api";
@@ -82,14 +83,17 @@ export default function Home() {
     <>
       <section className="hero">
         <HeroLine />
-        <div className="wrap hero-inner">
+        <div className="wrap hero-grid">
+        <div className="hero-inner">
           <p className="eyebrow rise">
             <b>●</b> Live on AMFI data · NAV as of {health.data?.nav_as_of ? fmtDate(health.data.nav_as_of) : "…"}
           </p>
           <h1 className="display rise d1">
             Mutual funds,
             <br />
-            <em>minus</em> the guesswork.
+            <em>minus</em> the
+            <br />
+            guesswork.
           </h1>
           <p className="lede rise d2">
             Ask about any of India&rsquo;s leading equity funds in plain English. FundSense pulls the numbers with SQL,
@@ -106,6 +110,10 @@ export default function Home() {
               <button key={s} className="chip" onClick={() => go(s)}>{s}</button>
             ))}
           </div>
+        </div>
+        <div className="hero-side rise d2">
+          <HeroShowcase picks={brightest} />
+        </div>
         </div>
       </section>
 

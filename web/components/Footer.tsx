@@ -24,6 +24,16 @@ export default function Footer() {
           </div>
         </div>
         <div className="big" aria-hidden="true">FundSense</div>
+        <div className="legal">
+          <span>© {new Date().getFullYear()} FundSense. All rights reserved.</span>
+          <span>
+            NAV and TER data © Association of Mutual Funds in India · Index data © NSE Indices Ltd · Scheme documents ©
+            their respective AMCs
+          </span>
+          <span>
+            Not investment advice · Mutual fund investments are subject to market risks
+          </span>
+        </div>
       </div>
     </footer>
   );
