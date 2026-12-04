@@ -8,7 +8,8 @@ from __future__ import annotations
 import sqlglot
 from sqlglot import exp
 
-ALLOWED_TABLES = {"schemes", "fund_metrics", "latest_nav", "latest_ter", "ter_history", "benchmarks"}
+ALLOWED_TABLES = {"schemes", "fund_metrics", "fund_rolling", "latest_holdings", "latest_nav", "latest_ter",
+                  "ter_history", "benchmarks"}
 BLOCKED_FUNCTION_PREFIXES = ("pg_", "lo_", "dblink", "set_config", "current_setting", "query_to_xml",
                              "xpath", "txid_", "inet_", "version")
 MAX_LIMIT = 200

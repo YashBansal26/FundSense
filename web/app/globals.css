@@ -671,3 +671,42 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ex-tag.t-metrics::before { background: var(--s3); }
 .ex-tag.t-documents::before { background: var(--s4); }
 .ex-tag.t-guardrail::before { background: var(--coral); }
+
+/* ------------------------------------------------------------- consistency (rolling returns) */
+.roll-stats { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin: 16px 0 10px; }
+.roll-beat { display: flex; align-items: center; gap: 14px; }
+.roll-beat svg { width: 84px; height: 84px; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--line); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--lime); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .8s cubic-bezier(.2,.7,.1,1); }
+.roll-beat span { display: grid; gap: 2px; }
+.roll-beat b { font-size: 44px; font-weight: 400; line-height: 1; }
+.roll-beat small { font-size: 12.5px; color: var(--paper-3); max-width: 16ch; }
+.roll-nums { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 28px; margin: 0; }
+.roll-nums dt { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--paper-3); }
+.roll-nums dd { margin: 0; font-size: 18px; }
+@media (max-width: 640px) { .roll-nums { grid-template-columns: repeat(2, auto); } }
+
+/* ------------------------------------------------------------- SIP backtest */
+.sip-controls { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0; padding: 0; position: relative; z-index: 20; }
+.sip-field { display: grid; gap: 10px; align-content: start; padding: 20px; border-right: 1px solid var(--line); }
+.sip-field:last-child { border-right: 0; }
+.sip-chosen { display: grid; gap: 2px; }
+.sip-chosen a { font-size: 26px; line-height: 1.05; }
+.sip-chosen a:hover { color: var(--lime); }
+.sip-chosen span { font-size: 11px; }
+.sip-amt { display: flex; align-items: center; gap: 8px; }
+.sip-amt span { font-size: 32px; color: var(--paper-3); }
+.sip-amt .input { font-family: var(--serif); font-size: 30px; padding: 6px 14px; }
+.sip-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.sip-hero { padding: 40px 0 26px; }
+.sip-sentence { font-size: clamp(30px, 3.6vw, 50px); line-height: 1.08; letter-spacing: -0.02em; max-width: 24ch; margin: 0 0 22px; }
+.sip-sentence b { font-weight: 400; }
+.sip-stats { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--ink-2); }
+.sip-stats div { padding: 16px 18px; display: grid; gap: 6px; border-right: 1px solid var(--line); }
+.sip-stats div:last-child { border-right: 0; }
+.sip-stats small { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--paper-3); }
+.sip-stats b { font-family: var(--serif); font-weight: 400; font-size: 26px; line-height: 1; }
+.sip-years { margin-top: 26px; }
+@media (max-width: 900px) { .sip-controls { grid-template-columns: 1fr; } .sip-field { border-right: 0; border-bottom: 1px solid var(--line); } .sip-stats { grid-template-columns: 1fr 1fr; } .sip-stats div { border-bottom: 1px solid var(--line); } }
+.roll-row td:first-child { border-left: 2px solid var(--lime-dim); }
+.sip-hero .lime, .rail .lime { color: var(--lime); }

@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 AMFI_HISTORY_URL = "https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx"
 MFAPI_URL = "https://api.mfapi.in/mf/{code}"
 WINDOW_DAYS = 89
-DEFAULT_YEARS = 6   # 5-year metrics + buffer
+DEFAULT_YEARS = 14  # direct plans began Jan 2013; long history feeds rolling returns and SIP backtests
 
 
 def _fmt(d: date) -> str:

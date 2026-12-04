@@ -77,7 +77,7 @@ def fetch_index(c, name: str, start: date, end: date):
         cur = win_end + timedelta(days=1)
 
 
-def run(years: int = 6, full: bool = False) -> int:
+def run(years: int = 14, full: bool = False) -> int:
     cfg = load_config()
     names = sorted(set(cfg["categories"].values()) | set(cfg.get("extra_indices", [])))
     end = date.today()
@@ -114,7 +114,7 @@ def run(years: int = 6, full: bool = False) -> int:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     ap = argparse.ArgumentParser()
-    ap.add_argument("--years", type=int, default=6)
+    ap.add_argument("--years", type=int, default=14)
     ap.add_argument("--full", action="store_true")
     a = ap.parse_args()
     run(a.years, a.full)

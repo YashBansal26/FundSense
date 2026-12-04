@@ -15,6 +15,8 @@ from fundsense.agent.validator import validate_answer
 from fundsense.rag.injection import wrap_untrusted
 from fundsense.tools.docs_tool import search_docs
 from fundsense.tools.metrics_tool import get_metrics
+from fundsense.tools.rolling_tool import get_rolling_returns
+from fundsense.tools.sip_tool import run_sip
 from fundsense.tools.sql_tool import filter_funds
 
 MAX_FUNDS_FOR_FOLLOWUP = 10
@@ -44,11 +46,20 @@ def heuristic_plan(q: str) -> dict:
         intents.append("screening")
     if re.search(r"\b(cagr|sharpe|sortino|drawdown|volatility|alpha|beta|tracking error|return|compare)\b", low):
         intents.append("metrics")
+    if re.search(r"\b(rolling|consisten\w*)\b", low):
+        intents.append("rolling")
+    sip = None
+    if re.search(r"\bsips?\b|systematic investment|monthly investment", low):
+        intents.append("sip")
+        amt = re.search(r"(?:₹|rs\.?|inr)\s*([\d,]+)|([\d,]+)\s*(?:rupees|rs\b)", low)
+        yr = re.search(r"\b(?:since|from)\s+(?:\w+\s+)?(20\d\d)\b", low)
+        sip = {"amount": float((amt.group(1) or amt.group(2)).replace(",", "")) if amt else None,
+               "start_date": f"{yr.group(1)}-01-01" if yr else None, "end_date": None, "day": 1}
     if re.search(r"\b(objective|strategy|risk factor|manager|exit load|sid|kim|document|asset allocation|invest in)\b", low):
         intents.append("documents")
     periods = sorted({int(n) for n in re.findall(r"\b([135])[ -]?(?:y|yr|year)", low)}) or [3]
     return {"intents": intents or ["screening"], "funds": [], "periods": periods, "benchmark": None,
-            "screening_question": q, "doc_query": q, "docs_for_screened_funds": "exit load" in low,
+            "screening_question": q, "doc_query": q, "sip": sip, "docs_for_screened_funds": "exit load" in low,
             "out_of_scope": False}
 
 
@@ -92,6 +103,19 @@ def make_nodes(llm: LLM):
                     outputs.append(get_metrics(funds, plan["periods"], plan.get("benchmark")))
                 except Exception as e:
                     errors.append(f"get_metrics: {e}")
+        named = plan.get("funds") or screened_names[:MAX_FUNDS_FOR_FOLLOWUP]
+        if "rolling" in plan["intents"] and named:
+            try:
+                outputs.append(get_rolling_returns(named, plan["periods"]))
+            except Exception as e:
+                errors.append(f"get_rolling_returns: {e}")
+        if "sip" in plan["intents"] and named:
+            sp = plan.get("sip") or {}
+            try:
+                outputs.append(run_sip(named[:5], sp.get("amount"), sp.get("start_date"), sp.get("end_date"),
+                                       int(sp.get("day") or 1)))
+            except Exception as e:
+                errors.append(f"sip_backtest: {e}")
         if "documents" in plan["intents"]:
             query = plan.get("doc_query") or q
             try:
@@ -191,6 +215,14 @@ def deterministic_answer(state: State) -> str:
             cols = ["scheme_name", "period_years", "cagr", "benchmark_cagr", "outperformance", "volatility",
                     "sharpe", "sortino", "max_drawdown", "alpha", "beta", "tracking_error"]
             out.append("**Metrics** (risk-free rate " + o["risk_free_rate"] + "):\n\n" + _md_table(o["rows"], cols))
+        elif o["tool"] == "get_rolling_returns" and o.get("rows"):
+            cols = ["scheme_name", "window_years", "observations", "first_end_date", "last_end_date", "min_return",
+                    "median_return", "max_return", "pct_positive", "pct_beat_benchmark", "benchmark"]
+            out.append("**Rolling returns:**\n\n" + _md_table(o["rows"], cols))
+        elif o["tool"] == "sip_backtest" and o.get("rows"):
+            cols = ["scheme_name", "amount", "start_date", "end_date", "installments", "invested", "value", "xirr",
+                    "benchmark", "benchmark_value", "benchmark_xirr"]
+            out.append("**SIP backtest:**\n\n" + _md_table(o["rows"], cols))
         elif o["tool"] == "search_docs":
             for p in o.get("passages", []):
                 out.append(f"> {p['text'][:400]}… [{p['ref']}]")

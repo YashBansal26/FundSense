@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import LineChart, { type Series } from "@/components/charts/LineChart";
+import Consistency from "@/components/Consistency";
 import { api, type ScatterPoint } from "@/lib/api";
 import { fmtDate, inr, num, pct, shortAmc, shortName, useData } from "@/lib/format";
 
@@ -68,6 +69,7 @@ export default function FundDetailClient({ code }: { code: number }) {
         {f && (
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 22 }}>
             <Link className="btn" href={`/compare?f=${f.scheme_code}`}>Compare with others →</Link>
+            <Link className="btn ghost" href={`/sip?f=${f.scheme_code}`}>Backtest a SIP</Link>
             <Link className="btn ghost" href={`/ask?q=${encodeURIComponent(`Compare the 3-year and 5-year Sharpe, Sortino and max drawdown of ${name}`)}`}>Ask about it</Link>
           </div>
         )}
@@ -118,6 +120,8 @@ export default function FundDetailClient({ code }: { code: number }) {
         </div>
         {series.length ? <LineChart series={series} yFormat={(v) => inr(v)} ariaLabel="Growth of 10,000 rupees, fund versus benchmark" /> : <div className="skeleton" style={{ height: 380 }} />}
       </section>
+
+      {f && <Consistency code={f.scheme_code} fundName={name} />}
 
       <section className="panel panel-pad chart-panel">
         <h2 className="serif" style={{ fontSize: 30 }}>Underwater</h2>

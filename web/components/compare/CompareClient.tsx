@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import FundPicker from "@/components/FundPicker";
 import PageHead from "@/components/PageHead";
 import LineChart, { type Series } from "@/components/charts/LineChart";
-import { api, type BenchSeries, type Fund, type MetricSet, type NavSeries } from "@/lib/api";
+import { api, type BenchSeries, type Fund, type MetricSet, type NavSeries, type RollingSeries } from "@/lib/api";
 import { fmtDate, inr, pct, shortAmc, shortName, useData } from "@/lib/format";
 
 const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
@@ -14,7 +14,7 @@ const HEX = ["#338ced", "#e76624", "#00a888", "#d28e05"];
 const MAX = 4;
 
 type Sel = { code: number; slot: number };
-type Loaded = { metrics: MetricSet; nav: NavSeries };
+type Loaded = { metrics: MetricSet; nav: NavSeries; rolling: RollingSeries | null };
 
 // which direction is "better" for each metric (null = no winner, e.g. beta)
 const ROWS: { key: string; label: string; better: "high" | "low" | null; hint: string }[] = [
@@ -28,6 +28,13 @@ const ROWS: { key: string; label: string; better: "high" | "low" | null; hint: s
   { key: "alpha", label: "Alpha (Jensen)", better: "high", hint: "Return beyond what beta explains" },
   { key: "beta", label: "Beta", better: null, hint: "Sensitivity to the benchmark" },
   { key: "tracking_error", label: "Tracking error", better: null, hint: "Volatility of return difference vs benchmark" },
+];
+
+// consistency rows, from every daily trailing window of the selected length
+const ROLL_ROWS: { key: string; label: string; hint: string }[] = [
+  { key: "median_return", label: "Rolling median", hint: "Median of every N-year return" },
+  { key: "min_return", label: "Worst rolling", hint: "Lowest N-year return" },
+  { key: "pct_beat_benchmark", label: "Beat benchmark", hint: "Share of N-year windows ahead of the TRI" },
 ];
 
 export default function CompareClient() {
@@ -69,8 +76,8 @@ export default function CompareClient() {
     const jobs = sel.filter((s) => byCode.has(s.code)).map(async ({ code }) => {
       const k = `${code}:${years}`;
       if (cache.current.has(k)) return;
-      const [metrics, nav] = await Promise.all([api.metrics(code, years), api.nav(code, years)]);
-      cache.current.set(k, { metrics, nav });
+      const [metrics, nav, rolling] = await Promise.all([api.metrics(code, years), api.nav(code, years), api.rolling(code, years).catch(() => null)]);
+      cache.current.set(k, { metrics, nav, rolling });
     });
     if (activeBench && !benchCache.current.has(`${activeBench}:${years}`)) {
       jobs.push(api.benchmark(activeBench, years).then((b) => void benchCache.current.set(`${activeBench}:${years}`, b)));
@@ -244,6 +251,20 @@ export default function CompareClient() {
                         {loaded.map((l, i) => (
                           <td key={l.code} className={`num ${best != null && raws[i] === best && loaded.length > 1 ? "best" : ""}`}>
                             {l.data ? String(l.data.metrics.display[row.key] ?? "n/a") : "…"}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                  {ROLL_ROWS.map((row) => {
+                    const raws = loaded.map((l) => (l.data?.rolling?.raw[row.key] as number | null | undefined) ?? null);
+                    const best = winner(raws, "high");
+                    return (
+                      <tr key={row.key} className="roll-row">
+                        <td title={row.hint}>{row.label} <small className="muted">{row.hint.replace("N-year", `${years}-year`)}</small></td>
+                        {loaded.map((l, i) => (
+                          <td key={l.code} className={`num ${best != null && raws[i] === best && loaded.length > 1 ? "best" : ""}`}>
+                            {l.data ? (l.data.rolling && !l.data.rolling.raw.insufficient_data ? String(l.data.rolling.display[row.key]) : "n/a") : "…"}
                           </td>
                         ))}
                       </tr>

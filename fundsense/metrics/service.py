@@ -45,6 +45,29 @@ def compute_for_scheme(scheme_code: int, years: int, benchmark: str | None = Non
     return engine.compute_all(nav, years, rf, bench)
 
 
+def _series_for(scheme_code: int, benchmark: str | None, readonly: bool):
+    nav = load_nav(scheme_code, readonly)
+    bench_name = benchmark or scheme_benchmark(scheme_code, readonly)
+    bench = load_benchmark(bench_name, readonly) if bench_name else None
+    return nav, bench, bench_name
+
+
+def rolling_for_scheme(scheme_code: int, years: int, benchmark: str | None = None,
+                       readonly: bool = True) -> tuple[engine.RollingSummary, pd.Series, pd.Series | None, str | None]:
+    """Summary plus the fund's and benchmark's rolling-return series."""
+    nav, bench, bench_name = _series_for(scheme_code, benchmark, readonly)
+    if nav.empty:
+        return engine.RollingSummary(years, 0, None, None, insufficient_data=True), pd.Series(dtype="float64"), None, bench_name
+    rb = engine.rolling_returns(bench, years) if bench is not None and len(bench) else None
+    return engine.rolling_summary(nav, years, bench), engine.rolling_returns(nav, years), rb, bench_name
+
+
+def sip_for_scheme(scheme_code: int, amount: float, start, end=None, day: int = 1,
+                   readonly: bool = True) -> tuple[engine.SipResult, str | None]:
+    nav, bench, bench_name = _series_for(scheme_code, None, readonly)
+    return engine.sip_backtest(nav, amount, start, end, day, bench), bench_name
+
+
 def refresh_fund_metrics() -> int:
     """Recompute fund_metrics for every scheme (run after each NAV refresh)."""
     rf = get_settings().risk_free_rate
@@ -84,6 +107,26 @@ def refresh_fund_metrics() -> int:
                      m.outperformance, rf),
                 )
                 n += 1
+            for years in PERIODS:
+                r = engine.rolling_summary(nav, years, bench)
+                if r.insufficient_data:
+                    conn.execute("DELETE FROM fund_rolling WHERE scheme_code=%s AND window_years=%s",
+                                 (row.scheme_code, years))
+                    continue
+                conn.execute(
+                    """INSERT INTO fund_rolling (scheme_code, window_years, as_of, observations, first_end_date,
+                           min_return, median_return, mean_return, max_return, pct_positive, pct_beat_benchmark,
+                           computed_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, now())
+                       ON CONFLICT (scheme_code, window_years) DO UPDATE SET
+                           as_of=EXCLUDED.as_of, observations=EXCLUDED.observations,
+                           first_end_date=EXCLUDED.first_end_date, min_return=EXCLUDED.min_return,
+                           median_return=EXCLUDED.median_return, mean_return=EXCLUDED.mean_return,
+                           max_return=EXCLUDED.max_return, pct_positive=EXCLUDED.pct_positive,
+                           pct_beat_benchmark=EXCLUDED.pct_beat_benchmark, computed_at=now()""",
+                    (row.scheme_code, years, r.last_end_date, r.observations, r.first_end_date, r.min_return,
+                     r.median_return, r.mean_return, r.max_return, r.pct_positive, r.pct_beat_benchmark),
+                )
         conn.commit()
     log.info("fund_metrics refreshed: %d rows", n)
     return n

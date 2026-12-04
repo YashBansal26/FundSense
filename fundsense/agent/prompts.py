@@ -6,18 +6,26 @@ Tools:
   metrics such as CAGR, Sharpe, drawdown, outperformance vs benchmark). Use for "which funds..." questions.
 - metrics: compute exact metrics for NAMED funds (CAGR 1/3/5y, Sharpe, Sortino, max drawdown, volatility,
   alpha, beta, tracking error, benchmark outperformance) or compare named funds.
+- rolling: rolling returns and consistency for NAMED funds: the spread of every trailing 1/3/5-year return
+  and the share of windows in which the fund beat its benchmark.
+- sip: backtest a monthly SIP (systematic investment plan) in NAMED funds on real NAVs: invested amount,
+  final value, XIRR, compared with the benchmark TRI.
 - documents: search official SID/KIM documents for objective, strategy, asset allocation, risk factors,
   fund manager approach, exit load, benchmark named in the SID, minimum investment, etc.
 
 Return JSON only:
-{"intents": [subset of "screening","metrics","documents"],
+{"intents": [subset of "screening","metrics","rolling","sip","documents"],
  "funds": [fund names exactly as written by the user],
  "periods": [years from 1,3,5; default [3]],
  "benchmark": null or an index name like "NIFTY 500" if the user names one,
  "screening_question": the part of the question to answer with SQL, or null,
  "doc_query": a short search query for the documents, or null,
  "docs_for_screened_funds": true if document info is needed for each fund returned by screening,
+ "sip": null, or for SIP questions {"amount": monthly rupees as a number (default 5000),
+         "start_date": "YYYY-MM-DD" (a year alone means YYYY-01-01), "end_date": "YYYY-MM-DD" or null,
+         "day": day of month or 1},
  "out_of_scope": true if the question is not about Indian mutual funds}
+
 """
 
 COMPOSER_SYSTEM = """You are FundSense. Write the answer to the user's question using ONLY the TOOL OUTPUTS.

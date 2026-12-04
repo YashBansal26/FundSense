@@ -62,7 +62,28 @@ export type FundDetail = Fund & {
   nav: number | null;
   nav_date: string | null;
   metrics: MetricSet[];
+  rolling: { raw: Record<string, number | string | null>; display: Record<string, string | number | null> }[];
   documents: { doc_type: "SID" | "KIM"; source_url: string; doc_date: string | null; chunks: number }[];
+};
+
+export type Display = Record<string, string | number | boolean | null>;
+export type RollingSeries = {
+  scheme_code: number; window_years: number; benchmark: string | null;
+  raw: Record<string, number | string | boolean | null>; display: Display;
+  dates: string[]; fund: number[]; bench: (number | null)[];
+};
+export type RollingRow = {
+  scheme_code: number; scheme_name: string; category: string; as_of: string; observations: number; first_end_date: string;
+  min_return: number | null; median_return: number | null; max_return: number | null; pct_positive: number | null; pct_beat_benchmark: number | null;
+};
+export type SipPoint = { date: string; nav: number; units: number; invested: number; value: number; benchmark_value: number | null };
+export type SipResult = {
+  scheme_code: number; benchmark: string | null;
+  raw: { amount: number; installments: number; invested: number; value: number | null; gain: number | null; xirr: number | null;
+    benchmark_value: number | null; benchmark_xirr: number | null; start_date: string | null; end_date: string | null;
+    start_adjusted: boolean; insufficient_data: boolean; absolute_return: number | null; units: number; final_nav: number | null };
+  display: Display;
+  schedule: SipPoint[];
 };
 
 export type NavSeries = { scheme_code: number; dates: string[]; nav: number[]; drawdown: number[] };
@@ -71,7 +92,7 @@ export type BenchSeries = { index_name: string; dates: string[]; value: number[]
 export type Citation = { ref: number; citation: string; source_url: string; page: number; section: string | null };
 
 export type ToolOutput = {
-  tool: "filter_funds" | "get_metrics" | "search_docs";
+  tool: "filter_funds" | "get_metrics" | "get_rolling_returns" | "sip_backtest" | "search_docs";
   sql?: string;
   row_count?: number;
   rows?: Record<string, unknown>[];
@@ -110,6 +131,9 @@ export const api = {
   nav: (code: number, years: number) => get<NavSeries>(`/funds/${code}/nav`, { years }),
   benchmark: (name: string, years: number) => get<BenchSeries>(`/benchmarks/${encodeURIComponent(name)}`, { years }),
   metrics: (code: number, years: number) => get<MetricSet>(`/funds/${code}/metrics`, { years }),
+  rolling: (code: number, years: number) => get<RollingSeries>(`/funds/${code}/rolling`, { years }),
+  rollingAll: (window_years: number) => get<RollingRow[]>("/rolling", { window_years }),
+  sip: (code: number, amount: number, start: string, end?: string) => get<SipResult>(`/funds/${code}/sip`, { amount, start, end }),
   scatter: (period_years: number, category?: string) => get<ScatterPoint[]>("/scatter", { period_years, category }),
   ask: async (question: string, signal?: AbortSignal): Promise<AskResponse> => {
     const res = await fetch("/api/ask", {

@@ -109,6 +109,8 @@ def main() -> int:
         from fundsense.metrics.service import refresh_fund_metrics
 
         wait_for_db()
+        from fundsense.migrate import migrate
+        migrate()
         before = snapshot()
         log.info("start: NAV to %s, TRI to %s, TER month %s", before["nav"], before["tri"], before["ter"])
         failures: list[str] = []

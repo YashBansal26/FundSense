@@ -16,6 +16,8 @@ def main() -> None:
     ap.add_argument("--skip-docs", action="store_true")
     ap.add_argument("--full", action="store_true")
     a = ap.parse_args()
+    from fundsense.migrate import migrate
+    migrate()
     amfi_schemes.run()
     try:
         amfi_nav_history.run(a.nav_source, full=a.full)

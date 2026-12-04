@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from fundsense.agent.graph import answer
 from fundsense.db import query_df
-from fundsense.metrics.service import compute_for_scheme, load_benchmark, load_nav
+from fundsense.metrics.service import compute_for_scheme, load_benchmark, load_nav, rolling_for_scheme, sip_for_scheme
 from fundsense.tools.formatting import display_row
 
 app = FastAPI(title="FundSense API", version="0.1.0")
@@ -66,7 +66,13 @@ def fund_detail(scheme_code: int):
                               (SELECT count(*) FROM chunks c WHERE c.document_id = d.document_id) AS chunks
                        FROM documents d WHERE scheme_code = %s ORDER BY doc_type DESC""", (scheme_code,))
     docs_list = [{**r, "doc_date": str(r["doc_date"]) if r["doc_date"] else None} for r in _records(docs)]
-    return {**row, "metrics": metrics, "documents": docs_list}
+    roll = query_df("""SELECT window_years, as_of, observations, first_end_date, min_return, median_return,
+                              mean_return, max_return, pct_positive, pct_beat_benchmark
+                       FROM fund_rolling WHERE scheme_code = %s ORDER BY window_years""", (scheme_code,))
+    rolling = [{"raw": {**r, "as_of": str(r["as_of"]), "first_end_date": str(r["first_end_date"])},
+                "display": {**display_row(r), "as_of": str(r["as_of"]), "first_end_date": str(r["first_end_date"])}}
+               for r in _records(roll)]
+    return {**row, "metrics": metrics, "rolling": rolling, "documents": docs_list}
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
@@ -112,3 +118,51 @@ def scatter(period_years: int = 3, category: str | None = None):
         params.append(category)
     df = query_df(sql, params)
     return df.astype(object).where(df.notna(), None).to_dict("records")
+
+
+def _thin(s: pd.Series, max_points: int = 700) -> pd.Series:
+    """Keep every k-th point (and the last) so long daily series stay light for charts."""
+    if len(s) <= max_points:
+        return s
+    k = -(-len(s) // max_points)
+    keep = s.iloc[::k]
+    return keep if keep.index[-1] == s.index[-1] else pd.concat([keep, s.iloc[-1:]])
+
+
+@app.get("/funds/{scheme_code}/rolling")
+def rolling(scheme_code: int, years: int = Query(3, ge=1, le=5)):
+    summary, fund, bench, bench_name = rolling_for_scheme(scheme_code, years)
+    d = summary.to_dict()
+    out = {"scheme_code": scheme_code, "window_years": years, "benchmark": bench_name,
+           "raw": d, "display": display_row(d), "dates": [], "fund": [], "bench": []}
+    if fund.empty:
+        return out
+    both = pd.concat({"f": fund, "b": bench if bench is not None else pd.Series(dtype="float64")}, axis=1)
+    both = both[both["f"].notna()]
+    both = both.loc[_thin(both["f"]).index]
+    out["dates"] = [x.date().isoformat() for x in both.index]
+    out["fund"] = both["f"].round(5).tolist()
+    out["bench"] = [None if pd.isna(v) else round(float(v), 5) for v in both["b"]]
+    return out
+
+
+@app.get("/rolling")
+def rolling_all(window_years: int = Query(3, ge=1, le=5)):
+    df = query_df("""SELECT r.scheme_code, s.scheme_name, s.category, r.as_of, r.observations, r.first_end_date,
+                            r.min_return, r.median_return, r.max_return, r.pct_positive, r.pct_beat_benchmark
+                     FROM fund_rolling r JOIN schemes s USING (scheme_code) WHERE r.window_years = %s""",
+                  (window_years,))
+    return [{**r, "as_of": str(r["as_of"]), "first_end_date": str(r["first_end_date"])} for r in _records(df)]
+
+
+@app.get("/funds/{scheme_code}/sip")
+def sip(scheme_code: int, amount: float = Query(5000, gt=0, le=10_000_000),
+        start: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"), end: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+        day: int = Query(1, ge=1, le=28)):
+    res, bench_name = sip_for_scheme(scheme_code, amount, start, end, day)
+    d = res.to_dict()
+    schedule = d.pop("schedule") or []
+    return {"scheme_code": scheme_code, "benchmark": bench_name, "raw": d, "display": display_row(d),
+            "schedule": [{**x, "nav": round(x["nav"], 4), "units": round(x["units"], 4), "value": round(x["value"], 2),
+                          "benchmark_value": None if x["benchmark_value"] is None else round(x["benchmark_value"], 2)}
+                         for x in schedule]}

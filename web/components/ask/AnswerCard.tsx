@@ -8,6 +8,8 @@ import type { AskResponse, Citation, ToolOutput } from "@/lib/api";
 const TOOL_LABEL: Record<string, string> = {
   filter_funds: "SQL screen",
   get_metrics: "Metrics engine",
+  get_rolling_returns: "Rolling returns",
+  sip_backtest: "SIP backtest",
   search_docs: "Document search",
 };
 

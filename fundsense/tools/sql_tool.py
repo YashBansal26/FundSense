@@ -25,6 +25,15 @@ fund_metrics(scheme_code int, period_years int (1,3,5), as_of date, cagr, volati
   "smaller drawdown" means max_drawdown > other.max_drawdown. outperformance = cagr - benchmark_cagr.
   A fund with too little history has no row for that period.
 
+fund_rolling(scheme_code int, window_years int (1,3,5), as_of date, observations int, first_end_date date,
+             min_return, median_return, mean_return, max_return, pct_positive, pct_beat_benchmark)
+  Rolling returns: every daily trailing window of window_years. Returns are annualised DECIMALS.
+  pct_beat_benchmark / pct_positive are FRACTIONS 0..1 (0.8 = beat the benchmark in 80% of windows).
+  Use for "consistent" / "rolling return" questions.
+
+latest_holdings(scheme_code int, as_of date, isin text, instrument text, industry text, weight double)
+  Latest monthly portfolio disclosure. weight is PERCENT of net assets (3.2 = 3.2%).
+
 latest_ter(scheme_code int, month date, ter numeric)   -- latest total expense ratio in PERCENT (0.75 = 0.75%)
 ter_history(scheme_code int, month date, ter numeric)  -- monthly TER history in PERCENT
 latest_nav(scheme_code int, nav_date date, nav numeric)
