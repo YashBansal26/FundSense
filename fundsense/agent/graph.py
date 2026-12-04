@@ -111,6 +111,10 @@ def make_nodes(llm: LLM):
         outputs: list[dict] = []
         errors = list(state.get("errors", []))
         screened_names: list[str] = []
+        # a fund-level intent with no fund named means the user wants a screen ("which funds ...")
+        if not plan.get("funds") and "screening" not in plan["intents"] and set(plan["intents"]) & {"rolling", "sip"}:
+            plan["intents"] = ["screening", *plan["intents"]]
+            plan["screening_question"] = plan.get("screening_question") or q
         if "screening" in plan["intents"]:
             try:
                 res = filter_funds(plan.get("screening_question") or q, llm)
@@ -280,10 +284,11 @@ def build_graph(llm: LLM | None = None):
 
 
 def answer(question: str, llm: LLM | None = None) -> dict[str, Any]:
+    from fundsense import observability as obs
     llm = llm or LLM()
-    t0 = time.perf_counter()
+    t0, t0_ns = time.perf_counter(), time.time_ns()
     state = build_graph(llm).invoke({"question": question, "trace": [], "errors": []})
-    return {
+    result = {
         "question": question,
         "language": state.get("language", "en"),
         "question_en": state.get("question_en"),
@@ -299,3 +304,8 @@ def answer(question: str, llm: LLM | None = None) -> dict[str, Any]:
         "llm": {"provider": llm.provider, "model": llm.model, "calls": llm.calls,
                 "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens},
     }
+    result["cost_usd"] = obs.cost_usd(llm.model, llm.input_tokens, llm.output_tokens) if llm.calls else 0.0
+    result["trace_id"] = obs.new_trace_id() if obs.langfuse_enabled() else None
+    if result["trace_id"]:
+        obs.send_trace(obs.build_otlp(result, llm.records, result["trace_id"], t0_ns, time.time_ns()))
+    return result

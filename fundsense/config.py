@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     risk_free_rate_source: str = "RBI 91-day T-bill yield (set manually)"
 
     api_url: str = "http://localhost:8000"
+
+    # observability (optional)
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+    llm_prices: str = ""
     sql_row_limit: int = 200
 
 

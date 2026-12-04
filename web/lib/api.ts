@@ -86,6 +86,21 @@ export type SipResult = {
   schedule: SipPoint[];
 };
 
+export type EvalSummary = {
+  fundsense: Record<string, number | null | Record<string, unknown>> & { ragas?: Record<string, unknown> };
+  baseline: Record<string, number | null>;
+  sources?: Record<string, Record<string, number>>;
+};
+export type Stats = {
+  days: number; answers: number; latency_p50_s: number | null; latency_p95_s: number | null; avg_tokens: number | null;
+  avg_cost_usd: number | null; total_cost_usd: number | null; avg_llm_calls: number | null; validation_pass_rate: number | null;
+  refusals: number; since: string | null; tracing: string;
+  daily: { day: string; answers: number; latency_p50_s: number | null; cost_usd: number | null }[];
+  languages: { language: string; n: number }[];
+  models: { provider: string; model: string; n: number }[];
+  prices_usd_per_million: Record<string, [number, number]>;
+};
+
 export type NavSeries = { scheme_code: number; dates: string[]; nav: number[]; drawdown: number[] };
 export type BenchSeries = { index_name: string; dates: string[]; value: number[] };
 
@@ -134,6 +149,8 @@ export const api = {
   rolling: (code: number, years: number) => get<RollingSeries>(`/funds/${code}/rolling`, { years }),
   rollingAll: (window_years: number) => get<RollingRow[]>("/rolling", { window_years }),
   sip: (code: number, amount: number, start: string, end?: string) => get<SipResult>(`/funds/${code}/sip`, { amount, start, end }),
+  evals: () => get<EvalSummary>("/eval"),
+  stats: (days = 30) => get<Stats>("/stats", { days }),
   scatter: (period_years: number, category?: string) => get<ScatterPoint[]>("/scatter", { period_years, category }),
   ask: async (question: string, signal?: AbortSignal): Promise<AskResponse> => {
     const res = await fetch("/api/ask", {

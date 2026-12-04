@@ -1,17 +1,31 @@
 """FastAPI backend for FundSense."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from fundsense import observability
 from fundsense.agent.graph import answer
 from fundsense.db import query_df
 from fundsense.metrics.service import compute_for_scheme, load_benchmark, load_nav, rolling_for_scheme, sip_for_scheme
 from fundsense.tools.formatting import display_row
 
-app = FastAPI(title="FundSense API", version="0.1.0")
+app = FastAPI(title="FundSense API", version="0.2.0")
+
+
+@app.on_event("startup")
+def _schema() -> None:
+    try:  # add new tables on deploys that predate them; harmless if they exist
+        from fundsense.migrate import migrate
+        migrate()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning("migration skipped: %s", e)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
@@ -31,7 +45,24 @@ def health():
 
 @app.post("/ask")
 def ask(req: AskRequest):
-    return answer(req.question)
+    result = answer(req.question)
+    observability.log_ask(result)
+    return result
+
+
+@app.get("/stats")
+def stats(days: int = Query(30, ge=1, le=365)):
+    """Aggregate latency, token and cost figures for recent answers. No question text is returned."""
+    return observability.stats(days)
+
+
+@app.get("/eval")
+def eval_results():
+    """The offline benchmark summary committed in eval/final_summary.json."""
+    path = Path(__file__).resolve().parents[2] / "eval" / "final_summary.json"
+    if not path.exists():
+        raise HTTPException(404, "no eval results")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @app.get("/funds")

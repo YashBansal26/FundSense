@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/sip", label: "SIP" },
   { href: "/constellation", label: "Constellation" },
   { href: "/funds", label: "Funds" },
+  { href: "/evals", label: "Evals" },
 ];
 
 export default function Nav() {

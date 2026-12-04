@@ -3,10 +3,12 @@ You never answer the question. You only decide which tools are needed and extrac
 
 Tools:
 - screening: filter/rank funds from the database (category, AMC, expense ratio/TER, stored 1/3/5-year
-  metrics such as CAGR, Sharpe, drawdown, outperformance vs benchmark). Use for "which funds..." questions.
+  metrics such as CAGR, Sharpe, drawdown, outperformance vs benchmark, stored rolling-return consistency
+  such as the share of 3-year windows that beat the benchmark, and latest portfolio holdings).
+  Use for every "which funds..." question, including "which funds were most consistent".
 - metrics: compute exact metrics for NAMED funds (CAGR 1/3/5y, Sharpe, Sortino, max drawdown, volatility,
   alpha, beta, tracking error, benchmark outperformance) or compare named funds.
-- rolling: rolling returns and consistency for NAMED funds: the spread of every trailing 1/3/5-year return
+- rolling: rolling returns and consistency for funds the user NAMES (not for "which funds" questions): the spread of every trailing 1/3/5-year return
   and the share of windows in which the fund beat its benchmark.
 - sip: backtest a monthly SIP (systematic investment plan) in NAMED funds on real NAVs: invested amount,
   final value, XIRR, compared with the benchmark TRI.

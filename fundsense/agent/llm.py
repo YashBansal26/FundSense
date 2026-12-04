@@ -25,6 +25,7 @@ class LLM:
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
+        self.records: list[dict] = []   # one entry per call, for tracing
 
     @property
     def model(self) -> str:
@@ -38,9 +39,14 @@ class LLM:
             raise LLMError(f"No API key configured for LLM provider '{self.provider}'")
         for attempt in range(3):
             try:
+                t0, in0, out0 = time.time_ns(), self.input_tokens, self.output_tokens
                 text = self._gemini(system, user, temperature, json_mode) if self.provider == "gemini" \
                     else self._groq(system, user, temperature, json_mode)
                 self.calls += 1
+                self.records.append({"start_ns": t0, "end_ns": time.time_ns(), "provider": self.provider,
+                                     "model": self.model, "system": system, "user": user, "output": text,
+                                     "input_tokens": self.input_tokens - in0, "output_tokens": self.output_tokens - out0,
+                                     "name": "llm.json" if json_mode else "llm.text"})
                 return text
             except httpx.HTTPStatusError as e:
                 if e.response.status_code in (429, 500, 503) and attempt < 2:
