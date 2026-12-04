@@ -1,4 +1,4 @@
-# Render blueprint: FastAPI + Streamlit. Postgres with pgvector: use Render
+# Render blueprint: FastAPI + Next.js web app + Streamlit. Postgres with pgvector: use Render
 # Postgres (pgvector is supported via CREATE EXTENSION vector) and run
 # db/init/001_schema.sql and db/init/002_roles.sh once against it.
 services:
@@ -17,9 +17,21 @@ services:
       - { key: GROQ_API_KEY, sync: false }
       - { key: RISK_FREE_RATE, sync: false }
   - type: web
+    name: fundsense-web
+    runtime: docker
+    plan: free
+    rootDir: web
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      # public URL of fundsense-api, e.g. https://fundsense-api.onrender.com (passed to the build)
+      - { key: BACKEND_URL, sync: false }
+  - type: web
     name: fundsense-ui
     runtime: docker
     plan: free
     dockerCommand: streamlit run fundsense/ui/app.py --server.port $PORT --server.address 0.0.0.0
     envVars:
       - { key: API_URL, sync: false }
+# Data stays fresh through .github/workflows/refresh.yml (daily, GitHub Actions),
+# which needs the DATABASE_URL repository secret pointing at this database.

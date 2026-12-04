@@ -1,26 +1,45 @@
-name: Weekly NAV refresh
+name: Daily data refresh
 on:
   schedule:
-    - cron: "30 2 * * 1"   # Mondays 08:00 IST
+    # AMFI publishes the day's NAVs by about 11 PM IST; Nifty TRI comes out earlier in the evening.
+    - cron: "15 18 * * *"   # 23:45 IST, picks up today's NAVs
+    - cron: "30 1 * * *"    # 07:00 IST, catches NAVs that AMFI published late
   workflow_dispatch:
+    inputs:
+      force_ter:
+        description: "Also reload expense ratios (TER)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
+      # owner role of the deployed database (it writes NAVs, TRI, TER and metrics)
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      READONLY_DATABASE_URL: ${{ secrets.READONLY_DATABASE_URL || secrets.DATABASE_URL }}
       RISK_FREE_RATE: ${{ vars.RISK_FREE_RATE || '0.065' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: |
+      - name: Install (embeddings are not needed for the refresh)
+        run: |
           grep -v sentence-transformers requirements.txt > /tmp/req.txt
           pip install -r /tmp/req.txt
-      - name: Refresh schemes, NAVs, TER, Nifty TRI and metrics
-        run: |
-          python -m fundsense.ingest.amfi_schemes
-          python -m fundsense.ingest.amfi_nav_history || python -m fundsense.ingest.amfi_nav_history --source mfapi
-          python -m fundsense.ingest.amfi_ter --years 1
-          python -m fundsense.ingest.nifty
-          python -m fundsense.metrics.service
+      - name: Check the secret is set
+        run: test -n "$DATABASE_URL" || { echo "::error::Add the DATABASE_URL repository secret"; exit 1; }
+      - name: Incremental refresh (schemes, NAVs, Nifty TRI, TER when due, metrics)
+        run: python -m fundsense.ingest.daily ${{ inputs.force_ter && '--force-ter' || '' }}
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-log-${{ github.run_id }}
+          path: logs/daily_refresh.log
+          retention-days: 14

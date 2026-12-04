@@ -28,7 +28,7 @@ question ─► precheck (advice / prediction / injection) ─► planner (LLM, 
 | API | FastAPI (`fundsense/api`) |
 | Web app | Next.js 16 + React 19, custom SVG charts with d3-scale/d3-shape (`web/`) |
 | Quick UI | Streamlit + Plotly (`fundsense/ui`) |
-| Tests / CI | pytest, ruff, GitHub Actions (tests + weekly NAV refresh) |
+| Tests / CI | pytest, ruff, GitHub Actions (tests, web build, daily data refresh) |
 | Evaluation | 100-question benchmark vs a plain-LLM baseline, plus RAGAS 0.4.4 (`eval/`) |
 
 ## Data sources (all public, no synthetic data)
@@ -168,8 +168,30 @@ setup and a hand-checked list of every miss.
 
 ## Deploy
 
-`render.yaml` defines the API and UI as Docker web services. Point `DATABASE_URL`,
-`READONLY_DATABASE_URL` and `SQL_DATABASE_URL` at a Postgres with pgvector, and set the
-`DATABASE_URL` secret in GitHub for the weekly refresh workflow.
+`render.yaml` defines the API, the Next.js web app and the Streamlit UI as Docker web services on Render.
+Create a Postgres with pgvector, run `db/init/001_schema.sql` and `db/init/002_roles.sh` against it once,
+load it with `python -m fundsense.ingest.run_all`, then set:
+
+| Where | Name | Value |
+|---|---|---|
+| Render, `fundsense-api` | `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | the owner, `fundsense_ro` and `fundsense_sql` connection strings of the deployed database |
+| Render, `fundsense-api` | `GEMINI_API_KEY` and/or `GROQ_API_KEY`, `LLM_PROVIDER`, `RISK_FREE_RATE` | LLM keys, `gemini` or `groq`, current 91-day T-bill yield as a decimal |
+| Render, `fundsense-web` | `BACKEND_URL` | public URL of `fundsense-api`, e.g. `https://fundsense-api.onrender.com` (read at build time, so redeploy the web service if it changes) |
+| Render, `fundsense-ui` | `API_URL` | the same API URL |
+| GitHub → Settings → Secrets and variables → Actions → Secrets | `DATABASE_URL` | owner connection string of the deployed database (needed by the daily refresh) |
+| GitHub → same page → Variables (optional) | `RISK_FREE_RATE` | keeps the stored metrics on the same rate as the API |
+
+### Daily data refresh
+
+`.github/workflows/refresh.yml` runs `python -m fundsense.ingest.daily` at 23:45 IST (after AMFI publishes the
+day's NAVs) and again at 07:00 IST for late publications. It refreshes the scheme list, NAVs, Nifty TRI,
+expense ratios when a new month is due, and recomputes `fund_metrics`. Every loader upserts and restarts from its
+latest stored date minus 7 days, so it is safe to re-run and it catches up after any gap. Each run's log is kept
+as a workflow artifact, and a summary row is written to `ingestion_log` (`job = 'daily_refresh'`).
+
+* Run it by hand: GitHub → Actions → Daily data refresh → Run workflow (tick "Also reload expense ratios" to force TER).
+* Locally: `python -m fundsense.ingest.daily` (log in `logs/daily_refresh.log`).
+* Turn it off: Actions → Daily data refresh → ⋯ → Disable workflow.
+* GitHub pauses scheduled workflows in repositories with no activity for 60 days; re-enable it there if that happens.
 
 FundSense is a research tool, not investment advice.
