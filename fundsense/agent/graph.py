@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from fundsense.agent import language
 from fundsense.agent.llm import LLM, LLMError
 from fundsense.agent.prompts import COMPOSER_SYSTEM, INSUFFICIENT, PLANNER_SYSTEM
 from fundsense.agent.safety import precheck
@@ -24,6 +25,8 @@ MAX_FUNDS_FOR_FOLLOWUP = 10
 
 class State(TypedDict, total=False):
     question: str
+    question_en: str
+    language: str
     refusal: str | None
     refusal_type: str | None
     plan: dict
@@ -64,16 +67,35 @@ def heuristic_plan(q: str) -> dict:
 
 
 def node_precheck(state: State) -> State:
+    lang = language.detect(state["question"])
     hit = precheck(state["question"])
-    trace = state.get("trace", []) + ["precheck"]
+    trace = state.get("trace", []) + [f"precheck:{lang}"]
     if hit:
-        return {"refusal_type": hit[0], "refusal": hit[1], "trace": trace}
-    return {"refusal": None, "trace": trace}
+        return {"language": lang, "refusal_type": hit[0], "refusal": language.localized(hit[0], lang, hit[1]), "trace": trace}
+    return {"language": lang, "question_en": state["question"], "refusal": None, "trace": trace}
 
 
 def make_nodes(llm: LLM):
+    def node_translate(state: State) -> State:
+        """Hindi / Hinglish questions are planned and answered by the tools in English."""
+        q, lang = state["question"], state.get("language", "en")
+        errors = list(state.get("errors", []))
+        if lang == "en":
+            return {"question_en": q}
+        try:
+            q_en = language.normalize_digits(llm.complete(language.TRANSLATE_SYSTEM, q).strip().strip('"'))
+        except LLMError as e:
+            errors.append(f"translate fallback: {e}")
+            q_en = language.normalize_digits(q)
+        hit = precheck(q_en)
+        trace = state.get("trace", []) + ["translate"]
+        if hit:
+            return {"question_en": q_en, "refusal_type": hit[0], "refusal": language.localized(hit[0], lang, hit[1]),
+                    "errors": errors, "trace": trace}
+        return {"question_en": q_en, "errors": errors, "trace": trace}
+
     def node_plan(state: State) -> State:
-        q = state["question"]
+        q = state.get("question_en") or state["question"]
         errors = list(state.get("errors", []))
         try:
             plan = llm.complete_json(PLANNER_SYSTEM, f"Question: {q}")
@@ -85,7 +107,7 @@ def make_nodes(llm: LLM):
         return {"plan": plan, "errors": errors, "trace": state.get("trace", []) + [f"plan:{plan.get('intents')}"]}
 
     def node_tools(state: State) -> State:
-        plan, q = state["plan"], state["question"]
+        plan, q = state["plan"], state.get("question_en") or state["question"]
         outputs: list[dict] = []
         errors = list(state.get("errors", []))
         screened_names: list[str] = []
@@ -146,13 +168,13 @@ def make_nodes(llm: LLM):
                      f"{state['validation']['unsupported']}. Rewrite it using only tool-output numbers.")
         errors = list(state.get("errors", []))
         try:
-            draft = llm.complete(COMPOSER_SYSTEM, user, temperature=0.1)
+            draft = language.normalize_digits(llm.complete(COMPOSER_SYSTEM, user, temperature=0.1))
         except LLMError as e:
             draft = deterministic_answer(state)
             errors.append(f"composer fallback: {e}")
         return {"draft": draft, "attempts": attempts, "errors": errors, "trace": state.get("trace", []) + [f"compose#{attempts}"]}
 
-    return node_plan, node_tools, node_compose
+    return node_translate, node_plan, node_tools, node_compose
 
 
 def has_data(state: State) -> bool:
@@ -165,7 +187,8 @@ def has_data(state: State) -> bool:
 
 
 def node_validate(state: State) -> State:
-    v = validate_answer(state["draft"], state["tool_outputs"], state["question"])
+    v = validate_answer(state["draft"], state["tool_outputs"],
+                        state["question"] + " " + (state.get("question_en") or ""))
     return {"validation": {"ok": v.ok, "unsupported": v.unsupported, "checked": v.checked},
             "trace": state.get("trace", []) + [f"validate:{'ok' if v.ok else v.unsupported}"]}
 
@@ -173,10 +196,11 @@ def node_validate(state: State) -> State:
 def node_finalize(state: State) -> State:
     if state.get("refusal"):
         return {"answer": state["refusal"]}
+    lang = state.get("language", "en")
     if state.get("plan", {}).get("out_of_scope"):
-        return {"answer": "I can only help with questions about Indian mutual funds."}
+        return {"answer": language.localized("out_of_scope", lang, "I can only help with questions about Indian mutual funds.")}
     if not has_data(state):
-        return {"answer": INSUFFICIENT}
+        return {"answer": language.localized("insufficient", lang, INSUFFICIENT)}
     if state.get("validation", {}).get("ok"):
         return {"answer": state["draft"]}
     # two failed drafts: fall back to a deterministic, tool-only answer
@@ -232,16 +256,18 @@ def deterministic_answer(state: State) -> str:
 # ---------------------------------------------------------------- graph
 def build_graph(llm: LLM | None = None):
     llm = llm or LLM()
-    node_plan, node_tools, node_compose = make_nodes(llm)
+    node_translate, node_plan, node_tools, node_compose = make_nodes(llm)
     g = StateGraph(State)
     g.add_node("precheck", node_precheck)
+    g.add_node("translate", node_translate)
     g.add_node("plan", node_plan)
     g.add_node("tools", node_tools)
     g.add_node("compose", node_compose)
     g.add_node("validate", node_validate)
     g.add_node("finalize", node_finalize)
     g.set_entry_point("precheck")
-    g.add_conditional_edges("precheck", lambda s: "finalize" if s.get("refusal") else "plan")
+    g.add_conditional_edges("precheck", lambda s: "finalize" if s.get("refusal") else "translate")
+    g.add_conditional_edges("translate", lambda s: "finalize" if s.get("refusal") else "plan")
     g.add_conditional_edges("plan", lambda s: "finalize" if s["plan"].get("out_of_scope") else "tools")
     g.add_conditional_edges("tools", lambda s: "compose" if has_data(s) else "finalize")
     g.add_edge("compose", "validate")
@@ -259,6 +285,8 @@ def answer(question: str, llm: LLM | None = None) -> dict[str, Any]:
     state = build_graph(llm).invoke({"question": question, "trace": [], "errors": []})
     return {
         "question": question,
+        "language": state.get("language", "en"),
+        "question_en": state.get("question_en"),
         "answer": state.get("answer"),
         "refusal_type": state.get("refusal_type"),
         "plan": state.get("plan"),
