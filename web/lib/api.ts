@@ -107,7 +107,7 @@ export type BenchSeries = { index_name: string; dates: string[]; value: number[]
 export type Citation = { ref: number; citation: string; source_url: string; page: number; section: string | null };
 
 export type ToolOutput = {
-  tool: "filter_funds" | "get_metrics" | "get_rolling_returns" | "sip_backtest" | "search_docs";
+  tool: "filter_funds" | "get_metrics" | "get_rolling_returns" | "sip_backtest" | "get_overlap" | "search_docs";
   sql?: string;
   row_count?: number;
   rows?: Record<string, unknown>[];
@@ -131,6 +131,22 @@ export type AskResponse = {
   llm: { provider: string; model: string; calls: number; input_tokens: number; output_tokens: number };
 };
 
+export type Position = { isin: string; instrument: string; industry: string | null; weight: number };
+export type Holdings = {
+  scheme_code: number; as_of: string; source_url: string; count: number; total_weight: number; top10_weight: number;
+  sectors: { industry: string; weight: number }[]; positions: Position[];
+};
+export type CoverageRow = { scheme_code: number; scheme_name: string; amc: string; category: string; as_of: string | null; n: number | null };
+export type OverlapPair = {
+  a: number; b: number; overlap_pct: number; common_count: number; count_a: number; count_b: number;
+  common_weight_a: number; common_weight_b: number;
+  common: { isin: string; instrument: string; industry: string | null; weight_a: number; weight_b: number; overlap: number }[];
+};
+export type Overlap = {
+  codes: number[]; missing: number[]; as_of: Record<string, string>; sources: Record<string, string>;
+  counts: Record<string, number>; pairs: OverlapPair[];
+};
+
 async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== "") q.set(k, String(v));
@@ -149,6 +165,9 @@ export const api = {
   rolling: (code: number, years: number) => get<RollingSeries>(`/funds/${code}/rolling`, { years }),
   rollingAll: (window_years: number) => get<RollingRow[]>("/rolling", { window_years }),
   sip: (code: number, amount: number, start: string, end?: string) => get<SipResult>(`/funds/${code}/sip`, { amount, start, end }),
+  holdings: (code: number) => get<Holdings>(`/funds/${code}/holdings`),
+  coverage: () => get<CoverageRow[]>("/holdings/coverage"),
+  overlap: (codes: number[]) => get<Overlap>("/overlap", { codes: codes.join(",") }),
   evals: () => get<EvalSummary>("/eval"),
   stats: (days = 30) => get<Stats>("/stats", { days }),
   scatter: (period_years: number, category?: string) => get<ScatterPoint[]>("/scatter", { period_years, category }),

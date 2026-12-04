@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from fundsense import observability
+from fundsense import holdings as holdings_mod, observability
 from fundsense.agent.graph import answer
 from fundsense.db import query_df
 from fundsense.metrics.service import compute_for_scheme, load_benchmark, load_nav, rolling_for_scheme, sip_for_scheme
@@ -197,3 +197,45 @@ def sip(scheme_code: int, amount: float = Query(5000, gt=0, le=10_000_000),
             "schedule": [{**x, "nav": round(x["nav"], 4), "units": round(x["units"], 4), "value": round(x["value"], 2),
                           "benchmark_value": None if x["benchmark_value"] is None else round(x["benchmark_value"], 2)}
                          for x in schedule]}
+
+
+# ---------------------------------------------------------------- holdings and overlap
+def _position(p) -> dict:
+    return {"isin": p.isin, "instrument": p.instrument, "industry": p.industry, "weight": round(p.weight, 4)}
+
+
+@app.get("/holdings/coverage")
+def holdings_coverage():
+    rows = holdings_mod.coverage()
+    return [{**r, "as_of": str(r["as_of"]) if r["as_of"] else None} for r in rows]
+
+
+@app.get("/funds/{scheme_code}/holdings")
+def fund_holdings(scheme_code: int):
+    d = holdings_mod.holdings([scheme_code]).get(scheme_code)
+    if not d:
+        raise HTTPException(404, "No portfolio disclosure loaded for this fund yet")
+    pos = list(d["positions"].values())
+    sectors: dict[str, float] = {}
+    for p in pos:
+        sectors[p.industry or "Other"] = sectors.get(p.industry or "Other", 0.0) + p.weight
+    return {"scheme_code": scheme_code, "as_of": str(d["as_of"]), "source_url": d["source_url"],
+            "count": len(pos), "total_weight": round(sum(p.weight for p in pos), 2),
+            "top10_weight": round(sum(p.weight for p in pos[:10]), 2),
+            "sectors": [{"industry": k, "weight": round(v, 2)} for k, v in sorted(sectors.items(), key=lambda kv: -kv[1])],
+            "positions": [_position(p) for p in pos]}
+
+
+@app.get("/overlap")
+def overlap_endpoint(codes: str = Query(..., pattern=r"^\d+(,\d+){1,4}$")):
+    ids = list(dict.fromkeys(int(c) for c in codes.split(",")))
+    data = holdings_mod.holdings(ids)
+    missing = [c for c in ids if c not in data]
+    pairs = []
+    for a, b, ov in holdings_mod.pairwise(ids):
+        pairs.append({"a": a, "b": b, **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in ov.items() if k != "common"},
+                      "common": [{**c, "weight_a": round(c["weight_a"], 4), "weight_b": round(c["weight_b"], 4),
+                                  "overlap": round(c["overlap"], 4)} for c in ov["common"]]})
+    return {"codes": ids, "missing": missing,
+            "as_of": {str(c): str(data[c]["as_of"]) for c in data}, "sources": {str(c): data[c]["source_url"] for c in data},
+            "counts": {str(c): len(data[c]["positions"]) for c in data}, "pairs": pairs}

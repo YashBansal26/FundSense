@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/ask", label: "Ask" },
   { href: "/compare", label: "Compare" },
   { href: "/sip", label: "SIP" },
+  { href: "/overlap", label: "Overlap" },
   { href: "/constellation", label: "Constellation" },
   { href: "/funds", label: "Funds" },
   { href: "/evals", label: "Evals" },

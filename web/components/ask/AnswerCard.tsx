@@ -10,6 +10,7 @@ const TOOL_LABEL: Record<string, string> = {
   get_metrics: "Metrics engine",
   get_rolling_returns: "Rolling returns",
   sip_backtest: "SIP backtest",
+  get_overlap: "Portfolio overlap",
   search_docs: "Document search",
 };
 

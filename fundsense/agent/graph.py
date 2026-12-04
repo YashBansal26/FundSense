@@ -18,6 +18,7 @@ from fundsense.tools.docs_tool import search_docs
 from fundsense.tools.metrics_tool import get_metrics
 from fundsense.tools.rolling_tool import get_rolling_returns
 from fundsense.tools.sip_tool import run_sip
+from fundsense.tools.overlap_tool import get_overlap
 from fundsense.tools.sql_tool import filter_funds
 
 MAX_FUNDS_FOR_FOLLOWUP = 10
@@ -51,6 +52,8 @@ def heuristic_plan(q: str) -> dict:
         intents.append("metrics")
     if re.search(r"\b(rolling|consisten\w*)\b", low):
         intents.append("rolling")
+    if re.search(r"\b(overlap\w*|common (stocks?|holdings?)|holdings?|portfolio of|stocks? (in|held))\b", low):
+        intents.append("overlap")
     sip = None
     if re.search(r"\bsips?\b|systematic investment|monthly investment", low):
         intents.append("sip")
@@ -112,7 +115,7 @@ def make_nodes(llm: LLM):
         errors = list(state.get("errors", []))
         screened_names: list[str] = []
         # a fund-level intent with no fund named means the user wants a screen ("which funds ...")
-        if not plan.get("funds") and "screening" not in plan["intents"] and set(plan["intents"]) & {"rolling", "sip"}:
+        if not plan.get("funds") and "screening" not in plan["intents"] and set(plan["intents"]) & {"rolling", "sip", "overlap"}:
             plan["intents"] = ["screening", *plan["intents"]]
             plan["screening_question"] = plan.get("screening_question") or q
         if "screening" in plan["intents"]:
@@ -142,6 +145,11 @@ def make_nodes(llm: LLM):
                                        int(sp.get("day") or 1)))
             except Exception as e:
                 errors.append(f"sip_backtest: {e}")
+        if "overlap" in plan["intents"] and plan.get("funds"):     # "which funds hold X" is answered by screening
+            try:
+                outputs.append(get_overlap(plan["funds"][:5]))
+            except Exception as e:
+                errors.append(f"get_overlap: {e}")
         if "documents" in plan["intents"]:
             query = plan.get("doc_query") or q
             try:
@@ -185,7 +193,7 @@ def has_data(state: State) -> bool:
     for o in state.get("tool_outputs", []):
         if o.get("rows") and any(not r.get("insufficient_data") for r in o["rows"]):
             return True
-        if o.get("passages"):
+        if o.get("passages") or o.get("top_holdings"):
             return True
     return False
 
@@ -251,6 +259,14 @@ def deterministic_answer(state: State) -> str:
             cols = ["scheme_name", "amount", "start_date", "end_date", "installments", "invested", "value", "xirr",
                     "benchmark", "benchmark_value", "benchmark_xirr"]
             out.append("**SIP backtest:**\n\n" + _md_table(o["rows"], cols))
+        elif o["tool"] == "get_overlap" and (o.get("rows") or o.get("top_holdings")):
+            if o.get("rows"):
+                out.append("**Portfolio overlap:**\n\n" + _md_table(o["rows"], ["fund_a", "fund_b", "overlap", "common_stocks",
+                                                                                 "stocks_a", "stocks_b", "as_of_a"]))
+            if o.get("common_stocks"):
+                out.append("**Largest common stocks:**\n\n" + _md_table(o["common_stocks"], ["fund_a", "fund_b", "stock", "weight_a", "weight_b"]))
+            if o.get("top_holdings"):
+                out.append("**Top holdings:**\n\n" + _md_table(o["top_holdings"], ["scheme_name", "stock", "industry", "weight", "as_of"]))
         elif o["tool"] == "search_docs":
             for p in o.get("passages", []):
                 out.append(f"> {p['text'][:400]}… [{p['ref']}]")

@@ -12,11 +12,13 @@ Tools:
   and the share of windows in which the fund beat its benchmark.
 - sip: backtest a monthly SIP (systematic investment plan) in NAMED funds on real NAVs: invested amount,
   final value, XIRR, compared with the benchmark TRI.
+- overlap: portfolio holdings of NAMED funds from the AMCs' monthly disclosures: the common stocks between
+  two or more funds and their overlap %, or one fund's biggest holdings.
 - documents: search official SID/KIM documents for objective, strategy, asset allocation, risk factors,
   fund manager approach, exit load, benchmark named in the SID, minimum investment, etc.
 
 Return JSON only:
-{"intents": [subset of "screening","metrics","rolling","sip","documents"],
+{"intents": [subset of "screening","metrics","rolling","sip","overlap","documents"],
  "funds": [fund names exactly as written by the user],
  "periods": [years from 1,3,5; default [3]],
  "benchmark": null or an index name like "NIFTY 500" if the user names one,

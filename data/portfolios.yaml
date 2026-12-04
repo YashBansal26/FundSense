@@ -1,0 +1,41 @@
+# Where each AMC publishes its monthly portfolio disclosure (SEBI: within 10 days of month end).
+# Placeholders: {year} {mm} {Month} {month} {MONTH} {Mon} {mon} {MON} {dd} (last day) {ord} (st/nd/rd/th)
+# {yy} {next_year} {next_mm}. per_scheme: one file per scheme, {scheme} filled from the list.
+# json: an API that returns JSON; every .zip/.xlsx/.xls link in the reply is downloaded.
+# strip_words: words in our scheme names that the AMC's own titles leave out, removed before matching.
+amcs:
+  PPFAS:
+    amc_match: PPFAS
+    urls:
+      - "https://amc.ppfas.com/downloads/portfolio-disclosure/{year}/PPFAS_Monthly_Portfolio_Report_{Month}_{dd}_{year}.xls"
+    strip_words: [parag, parikh]
+  SBI:
+    amc_match: SBI Mutual
+    urls:
+      - "https://www.sbimf.com/docs/default-source/scheme-portfolios/all-schemes-monthly-portfolio---as-on-{dd}{ord}-{month}-{year}.xlsx"
+    strip_words: [sbi]
+  Nippon:
+    amc_match: Nippon
+    urls:
+      - "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/NIMF-MONTHLY-PORTFOLIO-{dd}-{Mon}-{yy}.xls"
+    strip_words: [nippon, india]
+  UTI:
+    amc_match: UTI Mutual
+    json: "https://www.utimf.com/api/get-consolidate-portfolio-disclosure?year={year}&month={Month}"
+    urls: []
+    strip_words: [uti]
+  HDFC:
+    amc_match: HDFC Mutual
+    urls:
+      - "https://files.hdfcfund.com/s3fs-public/{next_year}-{next_mm}/Monthly {scheme} - {dd} {Month} {year}.xlsx"
+    per_scheme:
+      - HDFC Value Fund
+      - HDFC Small Cap Fund
+      - HDFC Multi Cap Fund
+      - HDFC Mid Cap Fund
+      - HDFC Large Cap Fund
+      - HDFC Large Mid Cap Fund
+      - HDFC Focused Fund
+      - HDFC Flexi Cap Fund
+      - HDFC ELSS - Tax Saver Fund
+    strip_words: [hdfc]

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import LineChart, { type Series } from "@/components/charts/LineChart";
 import Consistency from "@/components/Consistency";
+import HoldingsPanel from "@/components/HoldingsPanel";
 import { api, type ScatterPoint } from "@/lib/api";
 import { fmtDate, inr, num, pct, shortAmc, shortName, useData } from "@/lib/format";
 
@@ -122,6 +123,7 @@ export default function FundDetailClient({ code }: { code: number }) {
       </section>
 
       {f && <Consistency code={f.scheme_code} fundName={name} />}
+      {f && <HoldingsPanel code={f.scheme_code} />}
 
       <section className="panel panel-pad chart-panel">
         <h2 className="serif" style={{ fontSize: 30 }}>Underwater</h2>
