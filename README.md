@@ -25,7 +25,9 @@ question ─► precheck (advice / prediction / injection) ─► planner (LLM, 
 | Data | PostgreSQL 16 + pgvector (`db/init/`) |
 | Embeddings | `BAAI/bge-small-en-v1.5` (384-d) |
 | PDF parsing | PyMuPDF, page-aware chunks |
-| API / UI | FastAPI (`fundsense/api`) / Streamlit + Plotly (`fundsense/ui`) |
+| API | FastAPI (`fundsense/api`) |
+| Web app | Next.js 16 + React 19, custom SVG charts with d3-scale/d3-shape (`web/`) |
+| Quick UI | Streamlit + Plotly (`fundsense/ui`) |
 | Tests / CI | pytest, ruff, GitHub Actions (tests + weekly NAV refresh) |
 | Evaluation | 100-question benchmark vs a plain-LLM baseline, plus RAGAS 0.4.4 (`eval/`) |
 
@@ -67,7 +69,7 @@ in `eval/ground_truth.py`.
 cp .env.example .env              # add GEMINI_API_KEY (or GROQ_API_KEY + LLM_PROVIDER=groq)
 docker compose up -d db           # Postgres + pgvector, schema and roles created automatically
 docker compose run --rm ingest    # downloads AMFI + Nifty data, computes metrics, indexes PDFs
-docker compose up -d api ui       # API on :8000, UI on http://localhost:8501
+docker compose up -d api web ui   # API :8000, web app http://localhost:3000, Streamlit http://localhost:8501
 ```
 
 The database is published on host port `DB_PORT` (default 5432). If 5432 is already taken, set for example
@@ -81,6 +83,27 @@ psql "$DATABASE_URL" -f db/init/001_schema.sql && bash db/init/002_roles.sh
 python -m fundsense.ingest.run_all
 uvicorn fundsense.api.main:app --reload
 streamlit run fundsense/ui/app.py
+```
+
+## Web app (`web/`)
+
+A Next.js front end on top of the same API. It proxies `/api/*` to the backend set in `BACKEND_URL`
+(default `http://localhost:8000`).
+
+| Page | What it does |
+|---|---|
+| `/` | Live NIFTY 500 TRI hero, outperformance ticker, how the pipeline works, best 3-year Sharpe per category |
+| `/ask` | Chat with the agent: markdown answers and tables, citation chips that open the SID/KIM PDF at the cited page, a number-check stamp, and a "show the work" panel with the trace, SQL and tool output |
+| `/compare` | Up to four funds: growth of ₹10,000 vs benchmark TRI, drawdown ("pain") chart, scorecard with the best value per metric. The selection lives in the URL, so a comparison can be shared |
+| `/constellation` | Risk vs return star map: volatility vs CAGR, star size by Sharpe, equal-Sharpe rays from the risk-free rate, category highlight, fund search, table view |
+| `/funds`, `/funds/[code]` | Sortable directory, and a page per fund with metric tiles, NAV vs benchmark, underwater chart and its SID/KIM links |
+
+```bash
+cd web
+npm install
+npm run dev                         # http://localhost:3000, expects the API on :8000
+# BACKEND_URL=http://localhost:8001 npm run dev   to point at another API
+npm run build && npm start          # production; BACKEND_URL is read at build time
 ```
 
 ## Tests

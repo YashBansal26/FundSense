@@ -1,0 +1,124 @@
+// Typed client for the FundSense FastAPI backend (proxied at /api).
+
+export type Fund = {
+  scheme_code: number;
+  scheme_name: string;
+  amc: string;
+  category: string;
+  benchmark: string | null;
+  ter: number | null;
+};
+
+export type Health = {
+  status: "ok" | "degraded";
+  schemes?: string;
+  nav_as_of?: string;
+  documents?: string;
+  error?: string;
+};
+
+export type ScatterPoint = {
+  scheme_code: number;
+  scheme_name: string;
+  amc: string;
+  category: string;
+  benchmark: string | null;
+  ter: number | null;
+  as_of: string;
+  cagr: number | null;
+  volatility: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  alpha: number | null;
+  beta: number | null;
+  benchmark_cagr: number | null;
+  outperformance: number | null;
+  risk_free_rate: number | null;
+};
+
+export type MetricKey =
+  | "cagr"
+  | "benchmark_cagr"
+  | "outperformance"
+  | "volatility"
+  | "sharpe"
+  | "sortino"
+  | "max_drawdown"
+  | "alpha"
+  | "beta"
+  | "tracking_error";
+
+export type MetricSet = {
+  raw: Record<string, number | string | boolean | null>;
+  display: Record<string, string | number | boolean | null>;
+};
+
+export type FundDetail = Fund & {
+  isin: string | null;
+  plan: string;
+  option: string;
+  ter_month: string | null;
+  nav: number | null;
+  nav_date: string | null;
+  metrics: MetricSet[];
+  documents: { doc_type: "SID" | "KIM"; source_url: string; doc_date: string | null; chunks: number }[];
+};
+
+export type NavSeries = { scheme_code: number; dates: string[]; nav: number[]; drawdown: number[] };
+export type BenchSeries = { index_name: string; dates: string[]; value: number[] };
+
+export type Citation = { ref: number; citation: string; source_url: string; page: number; section: string | null };
+
+export type ToolOutput = {
+  tool: "filter_funds" | "get_metrics" | "search_docs";
+  sql?: string;
+  row_count?: number;
+  rows?: Record<string, unknown>[];
+  risk_free_rate?: string;
+  query?: string;
+  passages?: { ref?: number; fund_name: string; doc_type: string; page: number; section: string | null; text: string; source_url: string }[];
+  [k: string]: unknown;
+};
+
+export type AskResponse = {
+  question: string;
+  answer: string;
+  refusal_type: string | null;
+  plan: Record<string, unknown> | null;
+  citations: Citation[];
+  tool_outputs: ToolOutput[];
+  validation: { ok: boolean; unsupported: string[]; checked: number } | null;
+  trace: string[] | null;
+  errors: string[] | null;
+  latency_s: number;
+  llm: { provider: string; model: string; calls: number; input_tokens: number; output_tokens: number };
+};
+
+async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== "") q.set(k, String(v));
+  const res = await fetch(`/api${path}${q.size ? `?${q}` : ""}`);
+  if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => "")}`.trim());
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => get<Health>("/health"),
+  funds: (category?: string) => get<Fund[]>("/funds", { category }),
+  fund: (code: number) => get<FundDetail>(`/funds/${code}`),
+  nav: (code: number, years: number) => get<NavSeries>(`/funds/${code}/nav`, { years }),
+  benchmark: (name: string, years: number) => get<BenchSeries>(`/benchmarks/${encodeURIComponent(name)}`, { years }),
+  metrics: (code: number, years: number) => get<MetricSet>(`/funds/${code}/metrics`, { years }),
+  scatter: (period_years: number, category?: string) => get<ScatterPoint[]>("/scatter", { period_years, category }),
+  ask: async (question: string, signal?: AbortSignal): Promise<AskResponse> => {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => "")}`.trim());
+    return res.json();
+  },
+};

@@ -36,6 +36,13 @@ services:
     ports: ["8501:8501"]
     depends_on: [api]
 
+  web:
+    build:
+      context: ./web
+      args: { BACKEND_URL: "http://api:8000" }
+    ports: ["3000:3000"]
+    depends_on: [api]
+
   # one-off: docker compose run --rm ingest
   ingest:
     build: .
