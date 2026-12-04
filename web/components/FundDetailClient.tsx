@@ -110,7 +110,7 @@ export default function FundDetailClient({ code }: { code: number }) {
           {f && f.documents.length === 0 && <p className="muted">No SID or KIM is indexed for this fund yet, so document questions about it will return &ldquo;insufficient data&rdquo;.</p>}
           <div className="docs">
             {f?.documents.map((d) => (
-              <a key={d.source_url} href={d.source_url} target="_blank" rel="noreferrer" className="doc panel">
+              <a key={d.source_url} href={d.source_url} target="_blank" rel="noreferrer" className="doc panel tilt">
                 <span className="doc-type serif">{d.doc_type}</span>
                 <span>
                   {d.doc_type === "SID" ? "Scheme Information Document" : "Key Information Memorandum"}
@@ -124,7 +124,7 @@ export default function FundDetailClient({ code }: { code: number }) {
           <h2 className="serif" style={{ fontSize: 30, marginBottom: 12 }}>Ask about this fund</h2>
           <div style={{ display: "grid", gap: 8 }}>
             {asks.map((a) => (
-              <Link key={a} href={`/ask?q=${encodeURIComponent(a)}`} className="example panel">
+              <Link key={a} href={`/ask?q=${encodeURIComponent(a)}`} className="example panel tilt">
                 <span>{a}</span><span className="example-go">→</span>
               </Link>
             ))}

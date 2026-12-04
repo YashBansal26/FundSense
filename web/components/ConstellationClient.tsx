@@ -1,17 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Constellation from "@/components/charts/Constellation";
 import FundPicker from "@/components/FundPicker";
 import { api, type Fund } from "@/lib/api";
 import { fmtDate, num, pct, shortAmc, shortName, useData } from "@/lib/format";
+import { use3D } from "@/lib/use3d";
+
+const Constellation3D = dynamic(() => import("@/components/three/Constellation3D"), {
+  ssr: false,
+  loading: () => <div className="skeleton" style={{ height: 620 }} />,
+});
 
 export default function ConstellationClient() {
   const [years, setYears] = useState(3);
   const [cat, setCat] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
   const [table, setTable] = useState(false);
+  const can3d = use3D();
+  const [mode, setMode] = useState<"2d" | "3d" | null>(null);
+  useEffect(() => {
+    if (can3d !== null && mode === null) setMode(can3d ? "3d" : "2d");
+  }, [can3d, mode]);
   const data = useData(`scatter${years}`, () => api.scatter(years));
   const points = useMemo(() => data.data ?? [], [data.data]);
   const cats = useMemo(() => [...new Set(points.map((p) => p.category))].sort(), [points]);
@@ -28,8 +40,8 @@ export default function ConstellationClient() {
         </div>
         <p className="lede rise d2">
           Further right means a bumpier ride, higher up means more growth, and bigger stars earned more return per unit of
-          risk. The dashed rays are lines of equal Sharpe ratio drawn from the risk-free rate: the further up and left of
-          a ray a fund sits, the better it was paid for its risk.
+          risk. In 3D, depth adds the worst peak-to-trough fall: stars toward you held up better. In 2D, the dashed rays
+          are lines of equal Sharpe ratio drawn from the risk-free rate.
         </p>
       </header>
 
@@ -37,6 +49,12 @@ export default function ConstellationClient() {
         <div className="seg" role="group" aria-label="Period">
           {[1, 3, 5].map((y) => <button key={y} className={y === years ? "on" : ""} onClick={() => setYears(y)}>{y}Y</button>)}
         </div>
+        {can3d && (
+          <div className="seg" role="group" aria-label="View">
+            <button className={mode === "3d" ? "on" : ""} onClick={() => setMode("3d")}>3D</button>
+            <button className={mode === "2d" ? "on" : ""} onClick={() => setMode("2d")}>2D</button>
+          </div>
+        )}
         <div className="cat-chips">
           <button className={`chip lime ${!cat ? "on" : ""}`} onClick={() => setCat(null)}>All {points.length || ""}</button>
           {cats.map((c) => (
@@ -55,7 +73,7 @@ export default function ConstellationClient() {
           <div className="sky-key">
             <span><i className="k-dot" /> one fund</span>
             <span><i className="k-big" /> bigger = higher Sharpe</span>
-            <span><i className="k-ray" /> equal-Sharpe ray</span>
+            {mode === "2d" ? <span><i className="k-ray" /> equal-Sharpe ray</span> : <span>depth = max drawdown</span>}
             <button className="chip" onClick={() => setTable(!table)}>{table ? "Show chart" : "Show as table"}</button>
           </div>
         </div>
@@ -69,7 +87,8 @@ export default function ConstellationClient() {
         )}
         {data.error && <div className="error-box">Couldn&rsquo;t load metrics: {data.error}</div>}
         {data.loading && !data.data && <div className="skeleton" style={{ height: 600 }} />}
-        {data.data && !table && <Constellation points={points} highlightCategory={cat} focusCode={focus} />}
+        {data.data && !table && mode === "3d" && <Constellation3D points={points} highlightCategory={cat} focusCode={focus} />}
+        {data.data && !table && mode === "2d" && <Constellation points={points} highlightCategory={cat} focusCode={focus} />}
         {data.data && table && (
           <div className="tbl-wrap" style={{ maxHeight: 600 }}>
             <table className="tbl">
@@ -93,7 +112,7 @@ export default function ConstellationClient() {
           </div>
         )}
         <p className="muted mono" style={{ fontSize: 11, margin: "12px 4px 0" }}>
-          {shown.length} funds{cat ? ` in ${cat}` : ""} · {years}-year metrics as of {fmtDate(points[0]?.as_of)} · labels mark the top three by Sharpe · click a star to open the fund
+          {shown.length} funds{cat ? ` in ${cat}` : ""} · {years}-year metrics as of {fmtDate(points[0]?.as_of)}{mode === "2d" ? " · labels mark the top three by Sharpe" : ""} · click a star to open the fund
         </p>
       </section>
     </div>

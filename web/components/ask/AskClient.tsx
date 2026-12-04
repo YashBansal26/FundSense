@@ -82,7 +82,7 @@ export default function AskClient() {
             </p>
             <div className="examples rise d3">
               {EXAMPLES.map((e) => (
-                <button key={e.q} className="example panel" onClick={() => ask(e.q)}>
+                <button key={e.q} className="example panel tilt" onClick={() => ask(e.q)}>
                   <span className="eyebrow">{e.tag}</span>
                   <span>{e.q}</span>
                   <span className="example-go">→</span>
