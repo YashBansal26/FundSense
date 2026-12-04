@@ -109,8 +109,8 @@ export default function CompareClient() {
   const presets = useMemo(() => {
     const find = (s: string) => (funds.data ?? []).find((f) => f.scheme_name.toLowerCase().startsWith(s));
     return [
-      ["parag parikh flexi cap", "hdfc flexi cap", "kotak flexicap"],
-      ["hdfc mid cap", "kotak emerging equity", "motilal oswal midcap"],
+      ["parag parikh flexi cap", "hdfc flexi cap", "kotak flexi cap"],
+      ["hdfc mid cap", "kotak mid cap", "axis midcap"],
       ["sbi small cap", "nippon india small cap", "axis small cap"],
     ].map((names) => names.map(find).filter(Boolean) as Fund[]).filter((g) => g.length >= 2);
   }, [funds.data]);

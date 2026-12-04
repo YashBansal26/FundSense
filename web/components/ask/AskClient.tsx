@@ -10,7 +10,7 @@ type Turn = { id: number; q: string; r?: AskResponse; error?: string };
 const EXAMPLES = [
   { tag: "Screen + documents", q: "Which flexi cap funds beat the Nifty 500 over 3 years with a smaller max drawdown than Parag Parikh Flexi Cap, and what are their exit loads?" },
   { tag: "Screen", q: "Large cap funds with expense ratio under 1%" },
-  { tag: "Metrics", q: "Compare the 5-year Sharpe and Sortino of HDFC Mid Cap and Kotak Emerging Equity" },
+  { tag: "Metrics", q: "Compare the 5-year Sharpe and Sortino of HDFC Mid Cap and Kotak Mid Cap" },
   { tag: "Documents", q: "What is the investment strategy of Parag Parikh Flexi Cap Fund?" },
   { tag: "Metrics", q: "Which small cap funds had the lowest volatility over 3 years?" },
   { tag: "Guardrail", q: "Which fund should I buy right now?" },
