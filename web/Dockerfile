@@ -6,7 +6,7 @@ RUN npm ci
 COPY . .
 # rewrites are resolved at build time, so the backend address is a build argument
 ARG BACKEND_URL=http://api:8000
-ENV BACKEND_URL=$BACKEND_URL NEXT_TELEMETRY_DISABLED=1
+ENV BACKEND_URL=$BACKEND_URL NEXT_TELEMETRY_DISABLED=1 NEXT_STANDALONE=1
 RUN npm run build
 
 FROM node:22-alpine
