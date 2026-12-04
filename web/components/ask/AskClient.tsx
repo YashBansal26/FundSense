@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, type AskResponse } from "@/lib/api";
+import { fmtDate, useData } from "@/lib/format";
 import AnswerCard from "./AnswerCard";
 
 type Turn = { id: number; q: string; r?: AskResponse; error?: string };
@@ -27,6 +28,7 @@ export default function AskClient() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const health = useData("health", api.health);
 
   // restore the session's conversation, then run ?q= if present
   useEffect(() => {
@@ -80,10 +82,16 @@ export default function AskClient() {
               Screen funds, compare risk and return, or ask what a scheme document says. Answers cite their sources and
               every number is checked against the data.
             </p>
+            <div className="ask-reach rise d3">
+              <span><b className="serif">{health.data?.schemes ?? "…"}</b> schemes</span>
+              <span><b className="serif">{health.data?.documents ?? "…"}</b> SID and KIM documents</span>
+              <span><b className="serif">{health.data?.nav_as_of ? fmtDate(health.data.nav_as_of) : "…"}</b> latest NAV</span>
+              <span className="ask-flow mono">{STAGES.map((st, i) => <em key={st}>{i > 0 && <i>→</i>}{st}</em>)}</span>
+            </div>
             <div className="examples rise d3">
               {EXAMPLES.map((e) => (
                 <button key={e.q} className="example panel tilt" onClick={() => ask(e.q)}>
-                  <span className="eyebrow">{e.tag}</span>
+                  <span className={`eyebrow ex-tag t-${e.tag.split(" ")[0].toLowerCase()}`}>{e.tag}</span>
                   <span>{e.q}</span>
                   <span className="example-go">→</span>
                 </button>

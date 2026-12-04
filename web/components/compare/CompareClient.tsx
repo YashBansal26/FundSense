@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import FundPicker from "@/components/FundPicker";
+import PageHead from "@/components/PageHead";
 import LineChart, { type Series } from "@/components/charts/LineChart";
 import { api, type BenchSeries, type Fund, type MetricSet, type NavSeries } from "@/lib/api";
 import { fmtDate, inr, pct, shortAmc, shortName, useData } from "@/lib/format";
@@ -117,11 +118,18 @@ export default function CompareClient() {
 
   return (
     <div className="wrap">
-      <header className="page-head">
-        <p className="eyebrow rise"><b>●</b> Compare</p>
-        <h1 className="h2 rise d1">Put funds <em>head to head.</em></h1>
-        <p className="lede rise d2">Pick up to four funds. Metrics are computed live from daily NAVs against each fund&rsquo;s category Nifty TRI.</p>
-      </header>
+      <PageHead
+        index="02"
+        eyebrow="Compare"
+        title={<>Put funds <em>head to head.</em></>}
+        lede="Pick up to four funds. Metrics are computed live from daily NAVs against each fund’s category Nifty TRI, and the scorecard marks the winner of every row."
+        rail={[
+          { label: "Funds on the scale", value: <>{chosen.length}<small> / {MAX}</small></> },
+          { label: "Window", value: `${years} years` },
+          { label: "Benchmarks", value: chosen.length ? String(benches.length) : "0" },
+          { label: "Universe", value: funds.data ? String(funds.data.length) : undefined },
+        ]}
+      />
 
       <div className="compare-bar panel">
         <div className="compare-pick">
@@ -151,10 +159,14 @@ export default function CompareClient() {
         <div className="compare-empty panel">
           <p className="serif" style={{ fontSize: 30, margin: 0 }}>Nothing on the scale yet.</p>
           <p className="muted">Search above, or start from one of these match-ups:</p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+          <div className="matchups">
             {presets.map((g) => (
-              <button key={g[0].scheme_code} className="chip" onClick={() => setSel(g.map((f, slot) => ({ code: f.scheme_code, slot })))}>
-                {g.map((f) => shortName(f.scheme_name).replace(/ Fund$/, "")).join("  vs  ")}
+              <button key={g[0].scheme_code} className="matchup panel tilt" onClick={() => setSel(g.map((f, slot) => ({ code: f.scheme_code, slot })))}>
+                <span className="eyebrow">{g[0].category}</span>
+                {g.map((f, i) => (
+                  <span key={f.scheme_code} className="matchup-row"><i style={{ background: COLORS[i] }} />{shortName(f.scheme_name).replace(/ Fund$/, "")}</span>
+                ))}
+                <span className="example-go">→</span>
               </button>
             ))}
           </div>
@@ -163,6 +175,7 @@ export default function CompareClient() {
 
       {chosen.length > 0 && (
         <>
+          {ready.length > 0 && <Verdict loaded={loaded} growth={growth} />}
           <section className="panel panel-pad chart-panel">
             <div className="chart-head">
               <div>
@@ -254,6 +267,45 @@ export default function CompareClient() {
         </>
       )}
     </div>
+  );
+}
+
+type LoadedRow = { code: number; slot: number; fund: Fund; data?: Loaded };
+
+/** One card per fund: how many scorecard rows it wins and where 10,000 rupees ended up. */
+function Verdict({ loaded, growth }: { loaded: LoadedRow[]; growth: Series[] }) {
+  const scored = ROWS.filter((r) => r.better);
+  const wins = loaded.map((l) => {
+    let w = 0;
+    for (const r of scored) {
+      const raws = loaded.map((x) => (x.data?.metrics.raw[r.key] as number | null) ?? null);
+      const best = winner(raws, r.better!);
+      if (best != null && (l.data?.metrics.raw[r.key] as number | null) === best) w++;
+    }
+    const ters = loaded.map((x) => x.fund.ter);
+    if (loaded.length > 1 && l.fund.ter != null && l.fund.ter === winner(ters, "low")) w++;
+    return w;
+  });
+  const total = scored.length + 1;
+  const top = Math.max(...wins);
+  return (
+    <section className="verdict">
+      {loaded.map((l, i) => {
+        const end = growth.find((g) => g.id === String(l.code))?.points.at(-1)?.v;
+        const lead = loaded.length > 1 && wins[i] === top && wins.filter((w) => w === top).length === 1;
+        return (
+          <div key={l.code} className={`verdict-card panel ${lead ? "lead" : ""}`} style={{ ["--c" as string]: COLORS[l.slot] }}>
+            <span className="eyebrow">{lead ? "Wins the most rows" : shortAmc(l.fund.amc)}</span>
+            <Link href={`/funds/${l.code}`} className="verdict-name serif">{shortName(l.fund.scheme_name)}</Link>
+            <div className="verdict-nums mono">
+              <span><small>rows won</small><b>{loaded.length > 1 ? `${wins[i]} / ${total}` : "n/a"}</b></span>
+              <span><small>₹10,000 became</small><b>{end != null ? inr(end) : "…"}</b></span>
+            </div>
+            {loaded.length > 1 && <span className="verdict-bar"><i style={{ width: `${(wins[i] / total) * 100}%` }} /></span>}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

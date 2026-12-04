@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Constellation from "@/components/charts/Constellation";
 import FundPicker from "@/components/FundPicker";
+import PageHead, { median } from "@/components/PageHead";
 import { api, type Fund } from "@/lib/api";
 import { fmtDate, num, pct, shortAmc, shortName, useData } from "@/lib/format";
 import { use3D } from "@/lib/use3d";
@@ -29,21 +30,23 @@ export default function ConstellationClient() {
   const cats = useMemo(() => [...new Set(points.map((p) => p.category))].sort(), [points]);
   const asFunds: Fund[] = points.map((p) => ({ scheme_code: p.scheme_code, scheme_name: p.scheme_name, amc: p.amc, category: p.category, benchmark: p.benchmark, ter: p.ter }));
   const focused = points.find((p) => p.scheme_code === focus);
+  const brightest = points.reduce<(typeof points)[0] | undefined>((b, p) => (p.sharpe != null && (!b || (b.sharpe ?? -9) < p.sharpe) ? p : b), undefined);
   const shown = points.filter((p) => !cat || p.category === cat).sort((a, b) => (b.sharpe ?? -9) - (a.sharpe ?? -9));
 
   return (
     <div className="wrap">
-      <header className="page-head constellation-head">
-        <div>
-          <p className="eyebrow rise"><b>●</b> Risk vs return</p>
-          <h1 className="h2 rise d1">Every fund is a <em>star.</em></h1>
-        </div>
-        <p className="lede rise d2">
-          Further right means a bumpier ride, higher up means more growth, and bigger stars earned more return per unit of
-          risk. In 3D, depth adds the worst peak-to-trough fall: stars toward you held up better. In 2D, the dashed rays
-          are lines of equal Sharpe ratio drawn from the risk-free rate.
-        </p>
-      </header>
+      <PageHead
+        index="03"
+        eyebrow="Risk vs return"
+        title={<>Every fund is a <em>star.</em></>}
+        lede="Further right means a bumpier ride, higher up means more growth, and bigger stars earned more return per unit of risk. In 3D, depth adds the worst peak-to-trough fall. In 2D, dashed rays are lines of equal Sharpe ratio."
+        rail={[
+          { label: `Median CAGR · ${years}Y`, value: points.length ? pct(median(points.map((p) => p.cagr))) : undefined },
+          { label: "Median volatility", value: points.length ? pct(median(points.map((p) => p.volatility))) : undefined },
+          { label: "Beat benchmark", value: points.length ? <>{points.filter((p) => (p.outperformance ?? -1) > 0).length}<small> / {points.filter((p) => p.outperformance != null).length}</small></> : undefined, tone: "lime" },
+          { label: "Brightest star", value: brightest ? <span className="rail-name">{shortName(brightest.scheme_name).replace(/ Fund$/, "")}</span> : undefined },
+        ]}
+      />
 
       <div className="sky-controls">
         <div className="seg" role="group" aria-label="Period">

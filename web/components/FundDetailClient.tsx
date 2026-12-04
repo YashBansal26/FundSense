@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import LineChart, { type Series } from "@/components/charts/LineChart";
-import { api } from "@/lib/api";
-import { fmtDate, inr, pct, shortAmc, shortName, useData } from "@/lib/format";
+import { api, type ScatterPoint } from "@/lib/api";
+import { fmtDate, inr, num, pct, shortAmc, shortName, useData } from "@/lib/format";
 
 const TILES: { key: string; label: string; tone?: boolean }[] = [
   { key: "cagr", label: "CAGR" },
@@ -23,6 +23,7 @@ export default function FundDetailClient({ code }: { code: number }) {
   const nav = useData(`nav${code}:${years}`, () => api.nav(code, years));
   const benchName = fund.data?.benchmark;
   const bench = useData(benchName ? `b${benchName}:${years}` : null, () => api.benchmark(benchName!, years));
+  const peers = useData(`scatter${years}`, () => api.scatter(years));
 
   useEffect(() => {
     if (fund.data) document.title = `${shortName(fund.data.scheme_name)} · FundSense`;
@@ -39,6 +40,8 @@ export default function FundDetailClient({ code }: { code: number }) {
   const dd: Series[] = nav.data ? [{ id: "dd", name: "Drawdown", color: "#ff8a6b", fill: true, points: nav.data.dates.map((d, i) => ({ d: new Date(d), v: nav.data!.drawdown[i] })) }] : [];
 
   const name = f ? shortName(f.scheme_name) : "";
+  const endF = series[0]?.points.at(-1)?.v;
+  const endB = series[1]?.points.at(-1)?.v;
   const asks = f ? [
     `What is the investment strategy of ${name}?`,
     `What is the exit load of ${name}?`,
@@ -47,6 +50,7 @@ export default function FundDetailClient({ code }: { code: number }) {
 
   return (
     <div className="wrap">
+      <div className="fund-top">
       <header className="fund-head">
         <Link href="/funds" className="muted mono" style={{ fontSize: 12 }}>← all funds</Link>
         <p className="eyebrow" style={{ marginTop: 26 }}><b>●</b> {f?.category ?? "…"} · {f ? shortAmc(f.amc) : ""}</p>
@@ -68,6 +72,21 @@ export default function FundDetailClient({ code }: { code: number }) {
           </div>
         )}
       </header>
+      <aside className="growth-card panel rise d2">
+        <span className="eyebrow">{years}-year journey of {inr(10000)}</span>
+        <span className="growth-n serif">{endF != null ? inr(endF) : <span className="skeleton" style={{ display: "inline-block", width: 200, height: 64 }} />}</span>
+        {endF != null && <span className={`mono ${endF >= 10000 ? "up" : "down"}`}>{pct(endF / 10000 - 1, 1, true)} in total</span>}
+        {endB != null && (
+          <div className="growth-vs mono">
+            <span><i className="swatch" style={{ background: "#338ced" }} />this fund</span><b>{inr(endF!)}</b>
+            <span><i className="swatch" style={{ background: "repeating-linear-gradient(90deg,#8a8778 0 4px,transparent 4px 7px)", width: 14 }} />{bench.data?.index_name} TRI</span><b>{inr(endB)}</b>
+          </div>
+        )}
+        {endF != null && endB != null && (
+          <span className="growth-verdict">{endF >= endB ? "Ahead of" : "Behind"} its benchmark by <b className={endF >= endB ? "up" : "down"}>{inr(Math.abs(endF - endB))}</b></span>
+        )}
+      </aside>
+      </div>
 
       <div className="fund-period">
         <div className="seg" role="group" aria-label="Period">
@@ -89,6 +108,8 @@ export default function FundDetailClient({ code }: { code: number }) {
           );
         })}
       </section>
+
+      {f && peers.data && <PeerRanks code={f.scheme_code} category={f.category} ter={f.ter} points={peers.data} years={years} />}
 
       <section className="panel panel-pad chart-panel">
         <h2 className="serif" style={{ fontSize: 30 }}>Growth of {inr(10000)} vs benchmark</h2>
@@ -132,5 +153,49 @@ export default function FundDetailClient({ code }: { code: number }) {
         </div>
       </section>
     </div>
+  );
+}
+
+const RANKS: { key: keyof ScatterPoint; label: string; better: "high" | "low"; fmt: (v: number) => string }[] = [
+  { key: "cagr", label: "CAGR", better: "high", fmt: (v) => pct(v) },
+  { key: "sharpe", label: "Sharpe", better: "high", fmt: (v) => num(v) },
+  { key: "volatility", label: "Volatility", better: "low", fmt: (v) => pct(v) },
+  { key: "max_drawdown", label: "Max drawdown", better: "high", fmt: (v) => pct(v) },
+  { key: "ter", label: "Expense ratio", better: "low", fmt: (v) => `${v.toFixed(2)}%` },
+];
+
+/** Where this fund sits among its category peers, one strip per metric: every peer is a tick, this fund is the lime dot. */
+function PeerRanks({ code, category, points, years }: { code: number; category: string; ter: number | null; points: ScatterPoint[]; years: number }) {
+  const peers = points.filter((p) => p.category === category);
+  if (peers.length < 3 || !peers.some((p) => p.scheme_code === code)) return null;
+  return (
+    <section className="panel panel-pad peers">
+      <div className="chart-head">
+        <div>
+          <h2 className="serif" style={{ fontSize: 30 }}>Among {peers.length} {category.replace(/ Fund$/, "").toLowerCase()} peers</h2>
+          <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>Each tick is a fund in the same category over {years} years. The right end of every strip is the better end.</p>
+        </div>
+      </div>
+      <div className="peer-rows">
+        {RANKS.map((r) => {
+          const vals = peers.map((p) => ({ code: p.scheme_code, v: p[r.key] as number | null })).filter((x): x is { code: number; v: number } => x.v != null);
+          const me = vals.find((x) => x.code === code);
+          if (!me || vals.length < 3) return null;
+          const lo = Math.min(...vals.map((x) => x.v)), hi = Math.max(...vals.map((x) => x.v));
+          const pos = (v: number) => { const t = hi === lo ? 0.5 : (v - lo) / (hi - lo); return (r.better === "high" ? t : 1 - t) * 100; };
+          const rank = 1 + vals.filter((x) => (r.better === "high" ? x.v > me.v : x.v < me.v)).length;
+          return (
+            <div key={r.key} className="peer-row">
+              <span className="peer-label">{r.label}</span>
+              <div className="peer-strip" role="img" aria-label={`${r.label}: ranked ${rank} of ${vals.length}`}>
+                {vals.filter((x) => x.code !== code).map((x) => <i key={x.code} style={{ left: `${pos(x.v)}%` }} />)}
+                <b style={{ left: `${pos(me.v)}%` }}><span className="mono">{r.fmt(me.v)}</span></b>
+              </div>
+              <span className={`peer-rank mono ${rank <= Math.ceil(vals.length / 4) ? "lime" : ""}`}>#{rank}<small> of {vals.length}</small></span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
