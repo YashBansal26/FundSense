@@ -3,6 +3,9 @@
 An agentic LLM assistant for researching Indian mutual funds. Ask in plain English; answers are built
 from real AMFI NAV/TER data, exact metric calculations, and cited SID/KIM documents.
 
+**Live demo:** [fundsense-web.onrender.com](https://fundsense-web.onrender.com) (free hosting: the first visit after
+a quiet spell takes about a minute to wake up).
+
 **Core rule: the LLM never does the math or makes up a number.** SQL fetches data, Python calculates
 metrics, retrieval finds document text, and the LLM only plans steps and words the answer. A validator
 rejects any draft containing a number that is not in a tool output.
@@ -233,29 +236,52 @@ setup and a hand-checked list of every miss.
 
 ## Deploy
 
-`render.yaml` is a Render Blueprint for the API, the Next.js web app and the Streamlit UI, all on free plans.
-The database is any Postgres with pgvector; a free [Neon](https://neon.tech) project works and does not expire
-(Render allows one free Postgres per workspace, and it expires after 30 days). Only the owner connection string
-is needed: on start-up the API creates the two read-only roles with passwords Render generates
-(`MANAGE_DB_ROLES=1`).
+**Live:** [fundsense-web.onrender.com](https://fundsense-web.onrender.com) (web app),
+[fundsense-api.onrender.com/health](https://fundsense-api.onrender.com/health) (API),
+[fundsense-ui.onrender.com](https://fundsense-ui.onrender.com) (Streamlit). All on Render's free plan, with the
+database on a free Neon Postgres.
 
-1. Create the database and copy its connection string (the "External Database URL").
-   Render → **New → Blueprint**, pick the repository. When it asks, paste that as `DATABASE_URL`, plus
-   `GROQ_API_KEY` (and optionally `GEMINI_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`).
-2. Load the data once. Either copy a local database (fastest):
+| Piece | Where |
+|---|---|
+| API, web app, Streamlit UI | Render Blueprint from `render.yaml` (Docker web services, free plan) |
+| Database | Neon Postgres with pgvector (free plan, does not expire). Render allows only one free Postgres per workspace and it expires after 30 days, so it isn't used |
+| Daily data refresh | GitHub Actions (`.github/workflows/refresh.yml`), writing to the same database |
+
+Only the database's owner connection string is needed. On start-up the API runs the migrations and creates the
+two read-only roles itself, with passwords Render generates (`MANAGE_DB_ROLES=1`, `READONLY_PASSWORD` and
+`SQL_PASSWORD` with `generateValue`), and builds their connection strings from `DATABASE_URL`.
+
+To deploy a copy:
+
+1. Create a Neon project (or any Postgres 15+ with pgvector) and copy its connection string.
+2. Load the data once. Either copy a local database (fastest; use the direct host, without `-pooler`):
    ```bash
    docker exec fundsense-db-1 pg_dump -U fundsense -d fundsense -Fc --no-owner --no-privileges -f /tmp/fs.dump
-   docker exec -e TARGET="<External Database URL>" fundsense-db-1 sh -c 'psql "$TARGET" -c "CREATE EXTENSION IF NOT EXISTS vector" && pg_restore --no-owner --no-privileges -d "$TARGET" /tmp/fs.dump'
+   docker exec -e TARGET="<connection string>" fundsense-db-1 sh -c 'psql "$TARGET" -c "CREATE EXTENSION IF NOT EXISTS vector" && pg_restore --no-owner --no-privileges -d "$TARGET" /tmp/fs.dump'
    ```
-   or build it from the sources: `psql "<External Database URL>" -f db/init/001_schema.sql`, then
-   `DATABASE_URL=<External Database URL> python -m fundsense.ingest.run_all` and `python -m fundsense.ingest.portfolios`.
-3. Restart `fundsense-api` (Manual Deploy → Restart) so it creates the roles and grants.
-4. If Render gave the API a URL other than `https://fundsense-api.onrender.com`, change `BACKEND_URL` on
-   `fundsense-web` and `API_URL` on `fundsense-ui` to it and redeploy those two.
-5. GitHub → Settings → Secrets and variables → Actions → New repository secret `DATABASE_URL` = the External
-   Database URL, so the daily refresh keeps the deployed data current (optional variable `RISK_FREE_RATE`).
+   or build it from the sources: `psql "<connection string>" -f db/init/001_schema.sql`, then
+   `DATABASE_URL=<connection string> python -m fundsense.ingest.run_all` and `python -m fundsense.ingest.portfolios`.
+3. Render → **New → Blueprint**, pick the repository. Set these on `fundsense-api` (in the form, or later under
+   Environment → Edit → Add from .env), then **Save, rebuild and deploy**:
 
-Free plan limits: services sleep after 15 minutes idle (the first request then takes about a minute).
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | the connection string |
+   | `GROQ_API_KEY` | Groq key (the Blueprint sets `LLM_PROVIDER=groq` and `GROQ_MODEL`) |
+   | `GEMINI_API_KEY` | optional, for `LLM_PROVIDER=gemini` |
+   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional tracing |
+
+4. If Render gave the API a URL other than `https://fundsense-api.onrender.com`, change `BACKEND_URL` on
+   `fundsense-web` and `API_URL` on `fundsense-ui` and redeploy those two (`BACKEND_URL` is read at build time).
+5. GitHub → Settings → Secrets and variables → Actions → New repository secret `DATABASE_URL` = the connection
+   string, so the daily refresh keeps the live data current (optional variable `RISK_FREE_RATE`).
+
+After a push, open the Blueprint on Render and click **Manual sync** if it hasn't picked up the new commit
+(changes to `render.yaml` are shown for approval first). Render runs `dockerCommand` without a shell and
+substitutes `$PORT` itself, so don't wrap it in `sh -c`.
+
+Free plan limits: services sleep after 15 minutes idle (the first request then takes about a minute), 512 MB RAM
+for the API, and Neon's free 0.5 GB of storage (the database uses about 90 MB).
 
 ### Daily data refresh
 
