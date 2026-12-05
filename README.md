@@ -10,24 +10,30 @@ rejects any draft containing a number that is not in a tool output.
 ## Architecture
 
 ```
-question ─► precheck (advice / prediction / injection) ─► planner (LLM, JSON) ─► tools
-                                                                              ├─ filter_funds  text-to-SQL, guarded, read-only role, approved tables only
-                                                                              ├─ get_metrics   Python metrics engine on NAV + Nifty TRI
-                                                                              └─ search_docs   pgvector search over SID/KIM chunks (page cited)
+question ─► small talk? (hi / namaste / thanks: friendly reply, no tools)
+         ─► translate (Hindi / Hinglish → English for planning)
+         ─► precheck (advice / prediction / injection) ─► planner (LLM, JSON) ─► tools
+                                                                              ├─ filter_funds        text-to-SQL, guarded, read-only role, approved tables only
+                                                                              ├─ get_metrics         Python metrics engine on NAV + Nifty TRI
+                                                                              ├─ get_rolling_returns rolling 1/3/5y windows vs benchmark
+                                                                              ├─ sip_backtest        monthly SIP on real NAVs, XIRR
+                                                                              ├─ get_overlap         common stocks from monthly portfolio disclosures
+                                                                              └─ search_docs         pgvector search over SID/KIM chunks (page cited)
          answer ◄─ finalize ◄─ validate numbers ◄─ compose (LLM, tool outputs only) ◄─┘
-                     (retry once, then fall back to a tool-only table answer)
+                     (retry once, then fall back to a tool-only table answer; reply in the user's language)
 ```
 
 | Layer | Tech |
 |---|---|
 | Orchestration | LangGraph (`fundsense/agent/graph.py`) |
-| LLM | Gemini (`gemini-3.5-flash-lite`, default) or Groq (`openai/gpt-oss-120b`) via REST, free tiers (`fundsense/agent/llm.py`) |
+| LLM | Gemini (`gemini-3.5-flash-lite`, default) or Groq (`GROQ_MODEL`, e.g. `openai/gpt-oss-120b` or `qwen/qwen3.8-27b`) via REST, free tiers (`fundsense/agent/llm.py`) |
 | Data | PostgreSQL 16 + pgvector (`db/init/`) |
 | Embeddings | `BAAI/bge-small-en-v1.5` (384-d) |
 | PDF parsing | PyMuPDF, page-aware chunks |
 | API | FastAPI (`fundsense/api`) |
-| Web app | Next.js 16 + React 19, custom SVG charts with d3-scale/d3-shape (`web/`) |
+| Web app | Next.js 16 + React 19, custom SVG charts with d3-scale/d3-shape, 3D star map with three.js / react-three-fiber (`web/`) |
 | Quick UI | Streamlit + Plotly (`fundsense/ui`) |
+| Tracing | `ask_log` table + optional Langfuse over OTLP (`fundsense/observability.py`) |
 | Tests / CI | pytest, ruff, GitHub Actions (tests, web build, daily data refresh) |
 | Evaluation | 100-question benchmark vs a plain-LLM baseline, plus RAGAS 0.4.4 (`eval/`) |
 
@@ -99,6 +105,31 @@ uvicorn fundsense.api.main:app --reload
 streamlit run fundsense/ui/app.py
 ```
 
+`run_all` loads everything except stock holdings. Load those (and re-load them after each month's disclosures,
+around the 10th) with:
+
+```bash
+python -m fundsense.ingest.portfolios
+```
+
+Schema changes are applied automatically: `fundsense.migrate` runs at API start-up, in `run_all` and in the daily
+refresh, and you can run it by hand with `python -m fundsense.migrate`.
+
+### Environment variables (`.env`, see `.env.example`)
+
+| Name | What it is |
+|---|---|
+| `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | owner, read-only and text-to-SQL role connection strings |
+| `LLM_PROVIDER` | `gemini` or `groq` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq key and model (must be a model Groq currently serves) |
+| `EMBEDDING_MODEL` | sentence-transformers model for document search |
+| `RISK_FREE_RATE`, `RISK_FREE_RATE_SOURCE` | rate used for Sharpe, Sortino and alpha, and where it came from |
+| `API_URL` | API address for the Streamlit UI |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | optional tracing; leave the keys empty to send nothing |
+| `LLM_PRICES` | optional JSON of per-million-token prices to override the cost estimates |
+| `BACKEND_URL` (web build) | API address the Next.js app proxies `/api/*` to |
+
 ## Web app (`web/`)
 
 A Next.js front end on top of the same API. It proxies `/api/*` to the backend set in `BACKEND_URL`
@@ -115,8 +146,13 @@ A Next.js front end on top of the same API. It proxies `/api/*` to the backend s
 | `/overlap` | Two or three funds: overlap %, common stocks with each fund's weight, which AMCs' disclosures are loaded |
 | `/evals` | Public evaluation results against the baseline, plus live latency, token and cost figures from `/stats` |
 
+The constellation is drawn in 3D (three.js) on devices with WebGL. It falls back to the 2D chart when WebGL is
+missing, the device looks low-end, or the user prefers reduced motion; add `?no3d` to any URL to force 2D.
+
 The agent also answers in Hindi and Hinglish: questions are translated for planning, every number still
-comes from a tool, and the answer comes back in the user's language.
+comes from a tool, and the answer comes back in the user's language. Greetings and small talk ("hi",
+"namaste", "thank you", "शुक्रिया") get a short reply in the same language with example questions, without
+calling any tool.
 
 ### Observability
 
@@ -198,12 +234,13 @@ setup and a hand-checked list of every miss.
 
 `render.yaml` defines the API, the Next.js web app and the Streamlit UI as Docker web services on Render.
 Create a Postgres with pgvector, run `db/init/001_schema.sql` and `db/init/002_roles.sh` against it once,
-load it with `python -m fundsense.ingest.run_all`, then set:
+load it with `python -m fundsense.ingest.run_all` and `python -m fundsense.ingest.portfolios`, then set:
 
 | Where | Name | Value |
 |---|---|---|
 | Render, `fundsense-api` | `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | the owner, `fundsense_ro` and `fundsense_sql` connection strings of the deployed database |
-| Render, `fundsense-api` | `GEMINI_API_KEY` and/or `GROQ_API_KEY`, `LLM_PROVIDER`, `RISK_FREE_RATE` | LLM keys, `gemini` or `groq`, current 91-day T-bill yield as a decimal |
+| Render, `fundsense-api` | `GEMINI_API_KEY` and/or `GROQ_API_KEY`, `LLM_PROVIDER`, `GROQ_MODEL`, `RISK_FREE_RATE` | LLM keys, `gemini` or `groq`, the Groq model, current 91-day T-bill yield as a decimal |
+| Render, `fundsense-api` (optional) | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Langfuse tracing keys |
 | Render, `fundsense-web` | `BACKEND_URL` | public URL of `fundsense-api`, e.g. `https://fundsense-api.onrender.com` (read at build time, so redeploy the web service if it changes) |
 | Render, `fundsense-ui` | `API_URL` | the same API URL |
 | GitHub → Settings → Secrets and variables → Actions → Secrets | `DATABASE_URL` | owner connection string of the deployed database (needed by the daily refresh) |
@@ -213,12 +250,16 @@ load it with `python -m fundsense.ingest.run_all`, then set:
 
 `.github/workflows/refresh.yml` runs `python -m fundsense.ingest.daily` at 23:45 IST (after AMFI publishes the
 day's NAVs) and again at 07:00 IST for late publications. It refreshes the scheme list, NAVs, Nifty TRI,
-expense ratios when a new month is due, and recomputes `fund_metrics`. Every loader upserts and restarts from its
+expense ratios when a new month is due, and recomputes `fund_metrics` and `fund_rolling`. From the 8th of each
+month until last month's portfolios are in, it also tries to load stock holdings; a failure there is logged and
+does not fail the run. Every loader upserts and restarts from its
 latest stored date minus 7 days, so it is safe to re-run and it catches up after any gap. Each run's log is kept
 as a workflow artifact, and a summary row is written to `ingestion_log` (`job = 'daily_refresh'`).
 
 * Run it by hand: GitHub → Actions → Daily data refresh → Run workflow (tick "Also reload expense ratios" to force TER).
-* Locally: `python -m fundsense.ingest.daily` (log in `logs/daily_refresh.log`).
+* Locally: `python -m fundsense.ingest.daily` (log in `logs/daily_refresh.log`). The workflow writes to the
+  database in the `DATABASE_URL` secret, so a local database is only refreshed by running this yourself (or from a
+  Windows scheduled task).
 * Turn it off: Actions → Daily data refresh → ⋯ → Disable workflow.
 * GitHub pauses scheduled workflows in repositories with no activity for 60 days; re-enable it there if that happens.
 

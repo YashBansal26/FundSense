@@ -16,9 +16,9 @@ from fundsense.agent.validator import validate_answer
 from fundsense.rag.injection import wrap_untrusted
 from fundsense.tools.docs_tool import search_docs
 from fundsense.tools.metrics_tool import get_metrics
+from fundsense.tools.overlap_tool import get_overlap
 from fundsense.tools.rolling_tool import get_rolling_returns
 from fundsense.tools.sip_tool import run_sip
-from fundsense.tools.overlap_tool import get_overlap
 from fundsense.tools.sql_tool import filter_funds
 
 MAX_FUNDS_FOR_FOLLOWUP = 10

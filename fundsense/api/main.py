@@ -9,7 +9,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from fundsense import holdings as holdings_mod, observability
+from fundsense import holdings as holdings_mod
+from fundsense import observability
 from fundsense.agent.graph import answer
 from fundsense.db import query_df
 from fundsense.metrics.service import compute_for_scheme, load_benchmark, load_nav, rolling_for_scheme, sip_for_scheme

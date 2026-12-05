@@ -31,6 +31,8 @@ jobs:
         run: |
           psql -h localhost -U fundsense -d fundsense -f db/init/001_schema.sql
           PGHOST=localhost bash db/init/002_roles.sh
+      - name: Apply migrations (rolling returns, holdings, ask log)
+        run: python -m fundsense.migrate
       - run: ruff check fundsense tests eval
       - run: pytest -q
 

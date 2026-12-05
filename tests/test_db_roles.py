@@ -21,11 +21,13 @@ def test_pgvector_installed():
 
 def test_sql_role_can_read_approved_tables():
     with sql_conn() as c:
-        for t in ["schemes", "fund_metrics", "latest_nav", "latest_ter", "ter_history", "benchmarks"]:
+        for t in ["schemes", "fund_metrics", "fund_rolling", "latest_holdings", "latest_nav", "latest_ter", "ter_history",
+                  "benchmarks"]:
             c.execute(f"SELECT * FROM {t} LIMIT 1")
 
 
-@pytest.mark.parametrize("table", ["nav_history", "chunks", "documents", "ingestion_log", "benchmark_history"])
+@pytest.mark.parametrize("table", ["nav_history", "chunks", "documents", "ingestion_log", "benchmark_history",
+                                   "portfolio_holdings", "ask_log"])
 def test_sql_role_cannot_read_other_tables(table):
     with sql_conn() as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
         c.execute(f"SELECT * FROM {table} LIMIT 1")
