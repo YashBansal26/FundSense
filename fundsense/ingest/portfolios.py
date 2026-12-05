@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 CONFIG = Path(__file__).resolve().parents[2] / "data" / "portfolios.yaml"
 
 ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
-WEIGHT_HDR = re.compile(r"%\s*(to|of)\s*(the\s*)?(net\s*assets?|nav|aum)|%\s*(to|of)\s*net|net\s*assets?\s*%|% of nav|^%\s*to\s*nav", re.I)
+WEIGHT_HDR = re.compile(r"percent(age)?\s*(to|of)\s*(the\s*)?(net\s*assets?|nav|aum)|%\s*(to|of)\s*(the\s*)?(net\s*assets?|nav|aum)|%\s*(to|of)\s*net|net\s*assets?\s*%|% of nav|^%\s*to\s*nav", re.I)
 NAME_HDR = re.compile(r"name of (the )?(instrument|security|issuer)|^instrument|^security|^company|^name$|issuer name", re.I)
 INDUSTRY_HDR = re.compile(r"industry|sector|rating", re.I)
 DATE_RE = re.compile(r"(\d{1,2})(?:st|nd|rd|th)?[\s,.-]*(january|february|march|april|may|june|july|august|september|october|november|december)[\s,.-]*(\d{4})"
@@ -101,9 +101,13 @@ def _title_above(rows: list[list[str]], hdr_idx: int, sheet: str) -> str:
                 nxt = next((x for x in rows[j][k + 1:] if x), "")
                 if nxt:
                     return nxt
-            if re.search(r"\b(fund|scheme|plan)\b", c, re.I) and not re.search(r"portfolio statement|mutual fund$", c, re.I) \
-                    and len(c) < 250:
-                return c
+            for line in c.splitlines() or [c]:      # some AMCs stack "X Mutual Fund\nX Large Cap Fund\n..." in one cell
+                line = line.strip()
+                if re.search(r"\b(fund|scheme|plan)\b", line, re.I) \
+                        and not re.search(r"portfolio statement|mutual fund$|^\W*an open[- ]?ended|suitable for|investors should"
+                                          r"|risk-?o-?meter|^[•*\-]|investing predominantly", line, re.I) \
+                        and len(line) < 250:
+                    return line
     return sheet
 
 
@@ -236,11 +240,18 @@ HREF = re.compile(r"""href\s*=\s*["']([^"'<>]+)["']""", re.I)
 
 def page_links(c, page: str, pattern: str) -> list[str]:
     """Spreadsheet links on an AMC's disclosure page whose address matches this month's pattern."""
-    html = c.get(page).text
-    found = [urljoin(page, h.replace("&amp;", "&")) for h in HREF.findall(html)]
-    found += FILE_LINK.findall(html.replace("\\/", "/"))
+    html = c.get(page).text.replace("\\/", "/")
+    rel = HREF.findall(html) + re.findall(r"""["'](-?/[^"'<>\s]+?\.(?:xlsx?|zip))["']""", html, re.I)
+    found = [urljoin(page, re.sub(r"^-/", "/-/", h.replace("&amp;", "&"))) for h in rel]
+    found += FILE_LINK.findall(html)
     rx = re.compile(pattern, re.I)
     return list(dict.fromkeys(u for u in found if rx.search(unquote(u)) and re.search(r"\.(xlsx?|zip)\b", u, re.I)))
+
+
+def file_scheme_name(url: str) -> str:
+    """Scheme name from a per-scheme file name: '.../hsbc-small-cap-fund-31-october-2026.xlsx' -> 'hsbc small cap fund'."""
+    name = re.sub(r"[-_]+", " ", unquote(url.rsplit("/", 1)[-1]).rsplit(".", 1)[0])
+    return re.split(r"\b\d{1,2} (?:[a-z]+ )?\d{4}\b|\b\d{8}\b|\b\d{1,2}\s*[a-z]{3,9}\s*\d{2,4}\b", name, flags=re.I)[0].strip()
 
 
 def listing_files(c, spec: dict, v: dict, mine: list[dict], strip_words: list[str]) -> dict[str, int]:
@@ -308,15 +319,21 @@ def run(month: date | None = None, only: str | None = None) -> dict:
                         urls += list(dict.fromkeys(FILE_LINK.findall(r.text.replace("\\/", "/"))))
                     except Exception as e:
                         errors.append(f"{type(e).__name__} {spec['json']}: {str(e)[:120]}")
+                url_code: dict[str, int] = {}
                 if spec.get("page"):
                     try:
-                        urls += page_links(c, spec["page"], spec["pattern"].format(**v))
+                        links = page_links(c, spec["page"], spec["pattern"].format(**v))
+                        if spec.get("match_filenames"):     # one file per scheme: fetch only ours
+                            names = {file_scheme_name(u): u for u in links}
+                            for t, code in match_schemes(list(names), mine, spec.get("strip_words", [])).items():
+                                url_code[names[t]] = code
+                            links = list(url_code)
+                        urls += links
                     except Exception as e:
                         errors.append(f"{type(e).__name__} {spec['page']}: {str(e)[:120]}")
-                url_code: dict[str, int] = {}
                 if spec.get("listing"):
                     try:
-                        url_code = listing_files(c, spec["listing"], v, mine, spec.get("strip_words", []))
+                        url_code |= listing_files(c, spec["listing"], v, mine, spec.get("strip_words", []))
                         urls += list(url_code)
                     except Exception as e:
                         errors.append(f"{type(e).__name__} listing: {str(e)[:120]}")

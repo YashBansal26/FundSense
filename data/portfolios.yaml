@@ -52,3 +52,15 @@ amcs:
     page: "https://www.dspim.com/mandatory-disclosures/portfolio-disclosures"
     pattern: "monthend-portfolio-as-on-{dd}-{month}-{year}"
     strip_words: [dsp]
+  Tata:
+    amc_match: Tata
+    urls: []
+    page: "https://www.tatamutualfund.com/schemes-related/portfolio"
+    pattern: "Monthly Portfolio as on {dd}{ord} {Month} {year}"
+    strip_words: [tata]
+  HSBC:
+    amc_match: HSBC
+    urls:
+      - "https://www.assetmanagement.hsbc.co.in/-/media/files/attachments/india/mutual-funds/portfolios/document-{dd}{mm}{year}/hsbc-{scheme}-{dd}-{mon}-{year}.xlsx"
+    per_scheme: [large-cap-fund, flexi-cap-fund, midcap-fund, large-mid-cap-fund, multi-cap-fund, elss-tax-saver-fund, focused-fund, value-fund]
+    strip_words: [hsbc]
