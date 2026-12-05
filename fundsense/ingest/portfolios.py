@@ -241,8 +241,8 @@ HREF = re.compile(r"""href\s*=\s*["']([^"'<>]+)["']""", re.I)
 def page_links(c, page: str, pattern: str) -> list[str]:
     """Spreadsheet links on an AMC's disclosure page whose address matches this month's pattern."""
     html = c.get(page).text.replace("\\/", "/")
-    rel = HREF.findall(html) + re.findall(r"""["'](-?/[^"'<>\s]+?\.(?:xlsx?|zip))["']""", html, re.I)
-    found = [urljoin(page, re.sub(r"^-/", "/-/", h.replace("&amp;", "&"))) for h in rel]
+    rel = HREF.findall(html) + re.findall(r"""["'](-?/[^"'<>\n]+?\.(?:xlsx?|zip))["']""", html, re.I)
+    found = [urljoin(page, re.sub(r"^-/", "/-/", h.replace("&amp;", "&")).replace(" ", "%20")) for h in rel]
     found += FILE_LINK.findall(html)
     rx = re.compile(pattern, re.I)
     return list(dict.fromkeys(u for u in found if rx.search(unquote(u)) and re.search(r"\.(xlsx?|zip)\b", u, re.I)))
@@ -338,6 +338,8 @@ def run(month: date | None = None, only: str | None = None) -> dict:
                     except Exception as e:
                         errors.append(f"{type(e).__name__} listing: {str(e)[:120]}")
                 for url in urls:
+                    if spec.get("first_hit") and used:      # alternative names for one consolidated file
+                        break
                     try:
                         r = c.get(url, headers=spec.get("headers") or {})
                         if r.status_code != 200 or len(r.content) < 2000:

@@ -64,3 +64,18 @@ amcs:
       - "https://www.assetmanagement.hsbc.co.in/-/media/files/attachments/india/mutual-funds/portfolios/document-{dd}{mm}{year}/hsbc-{scheme}-{dd}-{mon}-{year}.xlsx"
     per_scheme: [large-cap-fund, flexi-cap-fund, midcap-fund, large-mid-cap-fund, multi-cap-fund, elss-tax-saver-fund, focused-fund, value-fund]
     strip_words: [hsbc]
+  Motilal:
+    amc_match: Motilal
+    urls: []
+    page: "https://www.motilaloswalmf.com/content/aem-cloud-dept-backend-motilal-oswal/api/search-documents.json?year=&category=month%20end%20portfolio&month=&type=mf"
+    pattern: "Scheme Portfolio Details? {Month} {year}"
+    strip_words: [motilal, oswal]
+  ABSL:
+    amc_match: Aditya Birla
+    # the listing page builds its links in the browser; these are the names ABSL has used in 2026
+    urls:
+      - "https://mutualfund.adityabirlacapital.com/-/media/bsl/files/resources/monthly-portfolio/{year}/{dd}{mm}{year}_abslmf--monthlydisclosure.zip"
+      - "https://mutualfund.adityabirlacapital.com/-/media/bsl/files/resources/monthly-portfolio/{year}/{dd}{mm}{year}_abslmf_monthlydisclosure.zip"
+      - "https://mutualfund.adityabirlacapital.com/-/media/bsl/files/resources/monthly-portfolio/{year}/monthly-portfolio-{dd}{mm}{year}_abslmf.zip"
+    first_hit: true
+    strip_words: [aditya, birla, sun, life, absl]
