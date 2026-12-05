@@ -233,13 +233,15 @@ setup and a hand-checked list of every miss.
 
 ## Deploy
 
-`render.yaml` is a Render Blueprint: a free Postgres (`fundsense-db`), the API, the Next.js web app and the
-Streamlit UI, all on free plans. The API wires itself to the database and, on start-up, creates the two
-read-only roles with passwords Render generates (`MANAGE_DB_ROLES=1`), so no connection string has to be
-copied by hand.
+`render.yaml` is a Render Blueprint for the API, the Next.js web app and the Streamlit UI, all on free plans.
+The database is any Postgres with pgvector; a free [Neon](https://neon.tech) project works and does not expire
+(Render allows one free Postgres per workspace, and it expires after 30 days). Only the owner connection string
+is needed: on start-up the API creates the two read-only roles with passwords Render generates
+(`MANAGE_DB_ROLES=1`).
 
-1. Render → **New → Blueprint**, pick the repository. When it asks, paste `GROQ_API_KEY` (and optionally
-   `GEMINI_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`).
+1. Create the database and copy its connection string (the "External Database URL").
+   Render → **New → Blueprint**, pick the repository. When it asks, paste that as `DATABASE_URL`, plus
+   `GROQ_API_KEY` (and optionally `GEMINI_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`).
 2. Load the data once. Either copy a local database (fastest):
    ```bash
    docker exec fundsense-db-1 pg_dump -U fundsense -d fundsense -Fc --no-owner --no-privileges -f /tmp/fs.dump
@@ -253,8 +255,7 @@ copied by hand.
 5. GitHub → Settings → Secrets and variables → Actions → New repository secret `DATABASE_URL` = the External
    Database URL, so the daily refresh keeps the deployed data current (optional variable `RISK_FREE_RATE`).
 
-Free plan limits: services sleep after 15 minutes idle (the first request then takes about a minute), and a
-free Render Postgres expires 30 days after it is created unless it is upgraded.
+Free plan limits: services sleep after 15 minutes idle (the first request then takes about a minute).
 
 ### Daily data refresh
 

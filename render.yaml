@@ -1,13 +1,7 @@
-# Render blueprint: Postgres (pgvector) + FastAPI + Next.js web app + Streamlit, all on free plans.
+# Render blueprint: FastAPI + Next.js web app + Streamlit, all on free plans. The database is any Postgres
+# with pgvector (e.g. a free Neon project); paste its connection string as DATABASE_URL.
 # The API creates the two read-only roles itself on start-up (MANAGE_DB_ROLES), with generated passwords.
 # Load the data once (see README, Deploy), then restart fundsense-api.
-databases:
-  - name: fundsense-db
-    plan: free
-    databaseName: fundsense
-    user: fundsense
-    postgresMajorVersion: "16"
-
 services:
   - type: web
     name: fundsense-api
@@ -16,8 +10,8 @@ services:
     dockerCommand: sh -c "uvicorn fundsense.api.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        fromDatabase: { name: fundsense-db, property: connectionString }
+      # owner connection string of a Postgres with pgvector (Neon free tier, or a Render Postgres)
+      - { key: DATABASE_URL, sync: false }
       - { key: MANAGE_DB_ROLES, value: "1" }
       - { key: READONLY_PASSWORD, generateValue: true }
       - { key: SQL_PASSWORD, generateValue: true }
