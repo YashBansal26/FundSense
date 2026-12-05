@@ -70,6 +70,11 @@ def heuristic_plan(q: str) -> dict:
 
 
 def node_precheck(state: State) -> State:
+    chat = language.small_talk(state["question"])
+    if chat:      # "namaste", "thanks": a friendly reply with example questions, no tools and no refusal badge
+        kind, lang = chat
+        return {"language": lang, "refusal": language.SMALL_TALK_REPLIES[kind][lang], "refusal_type": None,
+                "trace": state.get("trace", []) + [f"precheck:{lang}", f"small_talk:{kind}"]}
     lang = language.detect(state["question"])
     hit = precheck(state["question"])
     trace = state.get("trace", []) + [f"precheck:{lang}"]

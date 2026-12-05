@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 
 import pandas as pd
 import yaml
@@ -231,6 +231,18 @@ def _walk(obj):
             yield from _walk(x)
 
 
+HREF = re.compile(r"""href\s*=\s*["']([^"'<>]+)["']""", re.I)
+
+
+def page_links(c, page: str, pattern: str) -> list[str]:
+    """Spreadsheet links on an AMC's disclosure page whose address matches this month's pattern."""
+    html = c.get(page).text
+    found = [urljoin(page, h.replace("&amp;", "&")) for h in HREF.findall(html)]
+    found += FILE_LINK.findall(html.replace("\\/", "/"))
+    rx = re.compile(pattern, re.I)
+    return list(dict.fromkeys(u for u in found if rx.search(unquote(u)) and re.search(r"\.(xlsx?|zip)\b", u, re.I)))
+
+
 def listing_files(c, spec: dict, v: dict, mine: list[dict], strip_words: list[str]) -> dict[str, int]:
     """AMCs that publish one file per scheme behind a JSON listing: {file url: our scheme code} for this month."""
     body = json.loads(json.dumps(spec.get("body") or {}))
@@ -296,6 +308,11 @@ def run(month: date | None = None, only: str | None = None) -> dict:
                         urls += list(dict.fromkeys(FILE_LINK.findall(r.text.replace("\\/", "/"))))
                     except Exception as e:
                         errors.append(f"{type(e).__name__} {spec['json']}: {str(e)[:120]}")
+                if spec.get("page"):
+                    try:
+                        urls += page_links(c, spec["page"], spec["pattern"].format(**v))
+                    except Exception as e:
+                        errors.append(f"{type(e).__name__} {spec['page']}: {str(e)[:120]}")
                 url_code: dict[str, int] = {}
                 if spec.get("listing"):
                     try:

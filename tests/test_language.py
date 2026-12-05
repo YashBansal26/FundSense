@@ -57,3 +57,24 @@ def test_validator_checks_numbers_inside_hindi_text():
     assert ok.ok
     bad = validate_answer("इस फंड का CAGR 15.20% रहा।", tools, "")
     assert not bad.ok and "15.20" in bad.unsupported[0]
+
+
+def test_small_talk_gets_a_reply_in_the_same_language():
+    from fundsense.agent.language import SMALL_TALK_REPLIES, small_talk
+    assert small_talk("namaste") == ("greeting", "hinglish")
+    assert small_talk("Namaste ji 🙏") == ("greeting", "hinglish")
+    assert small_talk("नमस्ते") == ("greeting", "hi")
+    assert small_talk("Hello!") == ("greeting", "en")
+    assert small_talk("kaise ho") == ("greeting", "hinglish")
+    assert small_talk("thank you") == ("thanks", "en")
+    assert small_talk("dhanyavaad") == ("thanks", "hinglish")
+    assert small_talk("namaste, SBI Small Cap ka 3 saal ka return?") is None      # a real question goes to the tools
+    assert small_talk("hi what is the CAGR of HDFC Mid Cap") is None
+    assert all(set(v) == {"en", "hinglish", "hi"} for v in SMALL_TALK_REPLIES.values())
+
+
+def test_greeting_skips_tools_and_is_not_a_refusal():
+    from fundsense.agent.graph import node_precheck
+    out = node_precheck({"question": "namaste", "trace": []})
+    assert out["refusal_type"] is None and out["refusal"].startswith("Namaste")
+    assert "small_talk:greeting" in out["trace"]

@@ -92,3 +92,47 @@ REFUSALS = {
 
 def localized(kind: str, lang: str, english: str) -> str:
     return REFUSALS.get(kind, {}).get(lang, english)
+
+
+# ---------------------------------------------------------------- greetings and small talk
+_SMALL_TALK = {
+    "greeting": re.compile(r"^(hi+|hello+|hey+|hii+|namaste|namaskar|namaskaram|pranam|ram ram|salaam|good (morning|afternoon|evening)"
+                           r"|kaise ho|kaisa hai|kya haal hai|how are you|hello there|yo|नमस्ते|नमस्कार|प्रणाम|हेलो|हाय)$"),
+    "thanks": re.compile(r"^(thanks?|thank you|thx|ty|shukriya|dhanyavaad|dhanyavad|dhanyawad|धन्यवाद|शुक्रिया)$"),
+    "bye": re.compile(r"^(bye|goodbye|see you|alvida|phir milenge|chalo bye|टाटा|अलविदा)$"),
+}
+_HINGLISH_SMALL_TALK = re.compile(r"namaste|namaskar|pranam|ram ram|salaam|kaise|kaisa|kya haal|shukriya|dhanyav|dhanyaw|alvida|milenge|chalo")
+
+SMALL_TALK_REPLIES = {
+    "greeting": {
+        "en": "Hello! I'm FundSense. Ask me about Indian mutual funds, for example: \"3-year CAGR of Parag Parikh Flexi Cap\", "
+              "\"₹5,000 monthly SIP in HDFC Mid Cap since 2018\", or \"overlap between SBI Small Cap and Nippon India Small Cap\".",
+        "hinglish": "Namaste! Main FundSense hoon. Mujhse Indian mutual funds ke baare mein poochiye, jaise: \"Parag Parikh Flexi Cap "
+                    "ka 3 saal ka CAGR kya hai?\", \"HDFC Mid Cap mein 2018 se ₹5,000 ki monthly SIP\", ya \"SBI Small Cap aur "
+                    "Nippon India Small Cap ka overlap\".",
+        "hi": "नमस्ते! मैं FundSense हूँ। मुझसे भारतीय म्यूचुअल फंड्स के बारे में पूछिए, जैसे: \"Parag Parikh Flexi Cap का 3 साल का "
+              "CAGR क्या है?\", \"HDFC Mid Cap में 2018 से ₹5,000 की मासिक SIP\", या \"SBI Small Cap और Nippon India Small Cap का overlap\"।",
+    },
+    "thanks": {
+        "en": "You're welcome! Ask me anything else about mutual fund returns, risk, costs, SIPs or holdings.",
+        "hinglish": "Aapka swagat hai! Mutual funds ke returns, risk, cost, SIP ya holdings ke baare mein kuch aur poochna ho to poochiye.",
+        "hi": "आपका स्वागत है! म्यूचुअल फंड्स के रिटर्न, जोखिम, खर्च, SIP या होल्डिंग्स के बारे में कुछ और पूछना हो तो पूछिए।",
+    },
+    "bye": {
+        "en": "Goodbye! Come back any time you want to compare funds.",
+        "hinglish": "Alvida! Jab bhi funds compare karne hon, wapas aaiye.",
+        "hi": "अलविदा! जब भी फंड्स की तुलना करनी हो, वापस आइए।",
+    },
+}
+
+
+def small_talk(text: str) -> tuple[str, str] | None:
+    """(kind, language) when the whole message is a greeting, thanks or goodbye, so it skips the tools."""
+    t = re.sub(r"[\s!.,?।🙏😊👋]+", " ", text.strip().lower()).strip()
+    t = re.sub(r"\b(ji|sir|bhai|dost|fundsense|there|everyone|all)\b", "", t).strip()
+    t = " ".join(t.split())
+    for kind, rx in _SMALL_TALK.items():
+        if t and rx.match(t):
+            lang = "hi" if DEVANAGARI.search(t) else "hinglish" if _HINGLISH_SMALL_TALK.search(t) else "en"
+            return kind, lang
+    return None
