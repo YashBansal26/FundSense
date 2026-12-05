@@ -8,6 +8,9 @@ from __future__ import annotations
 import logging
 import os
 
+from psycopg import sql
+
+from fundsense.config import get_settings
 from fundsense.db import connect
 
 log = logging.getLogger(__name__)
@@ -83,10 +86,38 @@ def grants() -> list[str]:
     ]
 
 
+RO_TABLES = ("schemes", "nav_history", "ter_history", "benchmarks", "benchmark_history", "fund_metrics",
+             "documents", "chunks", "latest_nav", "latest_ter")
+SQL_TABLES = ("schemes", "fund_metrics", "latest_nav", "latest_ter", "ter_history", "benchmarks")
+
+
+def ensure_roles(conn) -> None:
+    """Create or update the two read-only roles (what db/init/002_roles.sh does), for hosted databases
+    where that script can't run. Only when MANAGE_DB_ROLES=1; needs the CREATEROLE privilege."""
+    s = get_settings()
+    for user, pw, tables, timeout in ((s.readonly_user, s.readonly_password, RO_TABLES, "15s"),
+                                      (s.sql_user, s.sql_password, SQL_TABLES, "5s")):
+        role = sql.Identifier(user)
+        exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (user,)).fetchone()
+        verb = "ALTER" if exists else "CREATE"
+        conn.execute(sql.SQL(verb + " ROLE {} LOGIN PASSWORD {}").format(role, sql.Literal(pw)))
+        db = conn.execute("SELECT current_database() AS d").fetchone()["d"]
+        conn.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(db), role))
+        conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
+        conn.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(role))
+        conn.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.SQL(", ").join(map(sql.Identifier, tables)), role))
+        conn.execute(sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(role))
+        conn.execute(sql.SQL("ALTER ROLE {} SET statement_timeout = {}").format(role, sql.Literal(timeout)))
+
+
 def migrate() -> None:
     with connect() as conn:
-        for sql in STATEMENTS + grants():
-            conn.execute(sql)
+        for stmt in STATEMENTS:
+            conn.execute(stmt)
+        if os.environ.get("MANAGE_DB_ROLES") == "1":
+            ensure_roles(conn)
+        for stmt in grants():
+            conn.execute(stmt)
         conn.commit()
     log.info("schema up to date")
 

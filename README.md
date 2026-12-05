@@ -119,7 +119,8 @@ refresh, and you can run it by hand with `python -m fundsense.migrate`.
 
 | Name | What it is |
 |---|---|
-| `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | owner, read-only and text-to-SQL role connection strings |
+| `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | owner, read-only and text-to-SQL role connection strings; the last two are built from `DATABASE_URL` and `READONLY_USER`/`READONLY_PASSWORD`, `SQL_USER`/`SQL_PASSWORD` when unset |
+| `MANAGE_DB_ROLES` | `1` makes migrations create or update the two read-only roles (needs CREATEROLE) |
 | `LLM_PROVIDER` | `gemini` or `groq` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Groq key and model (must be a model Groq currently serves) |
@@ -232,19 +233,28 @@ setup and a hand-checked list of every miss.
 
 ## Deploy
 
-`render.yaml` defines the API, the Next.js web app and the Streamlit UI as Docker web services on Render.
-Create a Postgres with pgvector, run `db/init/001_schema.sql` and `db/init/002_roles.sh` against it once,
-load it with `python -m fundsense.ingest.run_all` and `python -m fundsense.ingest.portfolios`, then set:
+`render.yaml` is a Render Blueprint: a free Postgres (`fundsense-db`), the API, the Next.js web app and the
+Streamlit UI, all on free plans. The API wires itself to the database and, on start-up, creates the two
+read-only roles with passwords Render generates (`MANAGE_DB_ROLES=1`), so no connection string has to be
+copied by hand.
 
-| Where | Name | Value |
-|---|---|---|
-| Render, `fundsense-api` | `DATABASE_URL`, `READONLY_DATABASE_URL`, `SQL_DATABASE_URL` | the owner, `fundsense_ro` and `fundsense_sql` connection strings of the deployed database |
-| Render, `fundsense-api` | `GEMINI_API_KEY` and/or `GROQ_API_KEY`, `LLM_PROVIDER`, `GROQ_MODEL`, `RISK_FREE_RATE` | LLM keys, `gemini` or `groq`, the Groq model, current 91-day T-bill yield as a decimal |
-| Render, `fundsense-api` (optional) | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Langfuse tracing keys |
-| Render, `fundsense-web` | `BACKEND_URL` | public URL of `fundsense-api`, e.g. `https://fundsense-api.onrender.com` (read at build time, so redeploy the web service if it changes) |
-| Render, `fundsense-ui` | `API_URL` | the same API URL |
-| GitHub → Settings → Secrets and variables → Actions → Secrets | `DATABASE_URL` | owner connection string of the deployed database (needed by the daily refresh) |
-| GitHub → same page → Variables (optional) | `RISK_FREE_RATE` | keeps the stored metrics on the same rate as the API |
+1. Render → **New → Blueprint**, pick the repository. When it asks, paste `GROQ_API_KEY` (and optionally
+   `GEMINI_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`).
+2. Load the data once. Either copy a local database (fastest):
+   ```bash
+   docker exec fundsense-db-1 pg_dump -U fundsense -d fundsense -Fc --no-owner --no-privileges -f /tmp/fs.dump
+   docker exec -e TARGET="<External Database URL>" fundsense-db-1 sh -c 'psql "$TARGET" -c "CREATE EXTENSION IF NOT EXISTS vector" && pg_restore --no-owner --no-privileges -d "$TARGET" /tmp/fs.dump'
+   ```
+   or build it from the sources: `psql "<External Database URL>" -f db/init/001_schema.sql`, then
+   `DATABASE_URL=<External Database URL> python -m fundsense.ingest.run_all` and `python -m fundsense.ingest.portfolios`.
+3. Restart `fundsense-api` (Manual Deploy → Restart) so it creates the roles and grants.
+4. If Render gave the API a URL other than `https://fundsense-api.onrender.com`, change `BACKEND_URL` on
+   `fundsense-web` and `API_URL` on `fundsense-ui` to it and redeploy those two.
+5. GitHub → Settings → Secrets and variables → Actions → New repository secret `DATABASE_URL` = the External
+   Database URL, so the daily refresh keeps the deployed data current (optional variable `RISK_FREE_RATE`).
+
+Free plan limits: services sleep after 15 minutes idle (the first request then takes about a minute), and a
+free Render Postgres expires 30 days after it is created unless it is upgraded.
 
 ### Daily data refresh
 

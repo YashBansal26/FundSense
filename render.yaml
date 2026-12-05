@@ -1,23 +1,32 @@
-# Render blueprint: FastAPI + Next.js web app + Streamlit. Postgres with pgvector: use Render
-# Postgres (pgvector is supported via CREATE EXTENSION vector) and run
-# db/init/001_schema.sql and db/init/002_roles.sh once against it.
+# Render blueprint: Postgres (pgvector) + FastAPI + Next.js web app + Streamlit, all on free plans.
+# The API creates the two read-only roles itself on start-up (MANAGE_DB_ROLES), with generated passwords.
+# Load the data once (see README, Deploy), then restart fundsense-api.
+databases:
+  - name: fundsense-db
+    plan: free
+    databaseName: fundsense
+    user: fundsense
+    postgresMajorVersion: "16"
+
 services:
   - type: web
     name: fundsense-api
     runtime: docker
     plan: free
-    dockerCommand: uvicorn fundsense.api.main:app --host 0.0.0.0 --port $PORT
+    dockerCommand: sh -c "uvicorn fundsense.api.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     envVars:
-      - { key: DATABASE_URL, sync: false }
-      - { key: READONLY_DATABASE_URL, sync: false }
-      - { key: SQL_DATABASE_URL, sync: false }
-      - { key: LLM_PROVIDER, value: gemini }
-      - { key: GEMINI_API_KEY, sync: false }
+      - key: DATABASE_URL
+        fromDatabase: { name: fundsense-db, property: connectionString }
+      - { key: MANAGE_DB_ROLES, value: "1" }
+      - { key: READONLY_PASSWORD, generateValue: true }
+      - { key: SQL_PASSWORD, generateValue: true }
+      - { key: LLM_PROVIDER, value: groq }
+      - { key: GROQ_MODEL, value: openai/gpt-oss-120b }
+      - { key: RISK_FREE_RATE, value: "0.065" }
       - { key: GROQ_API_KEY, sync: false }
-      - { key: GROQ_MODEL, sync: false }
-      - { key: RISK_FREE_RATE, sync: false }
-      # optional: Langfuse tracing (leave unset to send nothing)
+      - { key: GEMINI_API_KEY, sync: false }
+      # optional: Langfuse tracing (leave empty to send nothing)
       - { key: LANGFUSE_PUBLIC_KEY, sync: false }
       - { key: LANGFUSE_SECRET_KEY, sync: false }
   - type: web
@@ -28,14 +37,14 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     envVars:
-      # public URL of fundsense-api, e.g. https://fundsense-api.onrender.com (passed to the build)
-      - { key: BACKEND_URL, sync: false }
+      # public URL of fundsense-api (passed to the build)
+      - { key: BACKEND_URL, value: "https://fundsense-api.onrender.com" }
   - type: web
     name: fundsense-ui
     runtime: docker
     plan: free
-    dockerCommand: streamlit run fundsense/ui/app.py --server.port $PORT --server.address 0.0.0.0
+    dockerCommand: sh -c "streamlit run fundsense/ui/app.py --server.port $PORT --server.address 0.0.0.0"
     envVars:
-      - { key: API_URL, sync: false }
+      - { key: API_URL, value: "https://fundsense-api.onrender.com" }
 # Data stays fresh through .github/workflows/refresh.yml (daily, GitHub Actions),
-# which needs the DATABASE_URL repository secret pointing at this database.
+# which needs the DATABASE_URL repository secret: the database's External Database URL.
