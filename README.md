@@ -42,9 +42,12 @@ question ─► precheck (advice / prediction / injection) ─► planner (LLM, 
 | SIDs/KIMs (30 funds, 36 PDFs) | Official AMC PDFs, listed in `data/documents.yaml` | `ingest/documents.py` |
 | Stock holdings (monthly) | Each AMC's SEBI monthly portfolio disclosure (.xlsx/.xls/.zip), listed in `data/portfolios.yaml` | `ingest/portfolios.py` |
 
-Holdings are loaded for PPFAS, SBI, Nippon India, UTI, HDFC and Mirae Asset (45 of 150 funds). The other
-AMCs publish behind pages or links that couldn't be fetched automatically yet; add an entry to
-`data/portfolios.yaml` (URL template, per-scheme files, a JSON API or a JSON file listing) to cover more.
+Holdings are loaded for 11 AMCs (83 of 150 funds): PPFAS, SBI, Nippon India, UTI, HDFC, Mirae Asset, DSP,
+Tata, HSBC, Motilal Oswal and Aditya Birla Sun Life. Not covered yet: Axis (its file list needs a session token),
+ICICI Prudential (its site doesn't resolve from every network), Kotak and Canara Robeco (files only behind a search
+or protected API), Edelweiss and quant (refuse automated requests), Bandhan and Franklin Templeton (not mapped yet),
+and HDFC Large & Mid Cap (file name differs). Each entry in `data/portfolios.yaml` is a URL template, per-scheme
+files, a page or JSON listing to scan for this month's link, or a JSON file listing; add one to cover more.
 
 The universe (AMCs, categories, category benchmark mapping) is configured in
 `fundsense/ingest/universe.yaml`. Benchmarks are **category-level Nifty TRI proxies**, not necessarily
@@ -185,7 +188,7 @@ setup and a hand-checked list of every miss.
   exact when re-run (see `eval/RESULTS.md`).
 * Retrieval can miss a table split across chunks: the Parag Parikh Flexi Cap fund-manager question
   returns an incomplete list.
-* Holdings and overlap cover 6 of 19 AMCs (see Data sources).
+* Holdings and overlap cover 11 of 19 AMCs (see Data sources).
 * Coverage is ~150 Direct Growth equity schemes and 30 funds' SIDs/KIMs; anything else gets an
   "insufficient data" answer.
 * Free-tier LLM quotas (Gemini 500 requests/day for flash-lite) limit how many questions and eval runs

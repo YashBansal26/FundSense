@@ -129,3 +129,28 @@ def test_listing_files_keeps_this_months_files_for_our_schemes():
     mine = [{"scheme_code": 7, "scheme_name": "Example Flexi Cap Fund - Direct Plan - Growth"}]
     got = listing_files(Client(), {"url": "https://amc.example/api/list"}, month_vars(date(2026, 10, 1)), mine, ["example"])
     assert got == {"https://amc.example/p/ff_oct2026.xlsx": 7}
+
+
+def test_file_scheme_name_and_stacked_titles():
+    from fundsense.ingest.portfolios import file_scheme_name
+    assert file_scheme_name("https://x/portfolios/document-31102026/hsbc-large-mid-cap-fund-31-oct-2026.xlsx") == "hsbc large mid cap fund"
+    df = _layout([
+        ["Example Mutual Fund\nExample Large Cap Fund\n(An open ended equity scheme)"],
+        ["Name of the Instrument", "ISIN", "Percentage to Net Assets"],
+        ["Alpha Ltd", "INE000A01011", 0.6],
+        ["Beta Ltd", "INE000B01012", 0.4],
+    ])
+    hs = parse_sheet(df, "HEEQTF")
+    assert {h.scheme_title for h in hs} == {"Example Large Cap Fund"}
+    assert [h.weight for h in hs] == [60.0, 40.0]
+
+
+def test_title_skips_product_label_text():
+    df = _layout([
+        ["Example ELSS Tax Saver Fund"],
+        ["•An equity linked savings scheme (ELSS) investing predominantly in equity"],
+        ["*Investors should consult their financial advisors if in doubt about whether the product is suitable for them"],
+        ["Instrument", "ISIN Code", "% to NAV"],
+        ["Alpha Ltd", "INE000A01011", 5.0],
+    ])
+    assert parse_sheet(df, "S")[0].scheme_title == "Example ELSS Tax Saver Fund"
