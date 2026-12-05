@@ -14,7 +14,7 @@ import logging
 import os
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -76,7 +76,8 @@ def snapshot() -> dict:
                       (SELECT min(d) FROM (SELECT max(value_date) AS d FROM benchmark_history
                                            GROUP BY index_name) x) AS tri,
                       (SELECT max(month) FROM ter_history) AS ter,
-                      (SELECT max(as_of) FROM fund_metrics) AS metrics"""
+                      (SELECT max(as_of) FROM fund_metrics) AS metrics,
+                      (SELECT max(as_of) FROM portfolio_holdings) AS holdings"""
         ).fetchone()
 
 
@@ -84,6 +85,14 @@ def ter_due(snap: dict, force: bool) -> bool:
     today = date.today()
     # monthly data: reload when the current month is missing, plus a weekly re-check for revisions
     return force or snap["ter"] is None or snap["ter"] < today.replace(day=1) or today.weekday() == 6
+
+
+def holdings_due(snap: dict, today: date | None = None) -> bool:
+    """AMC portfolio files land within 10 days of month end: look for last month's from the 8th until loaded."""
+    today = today or date.today()
+    last_month_end = today.replace(day=1) - timedelta(days=1)
+    have = snap.get("holdings")
+    return have is None or (have < last_month_end and today.day >= 8)
 
 
 def step(name: str, fn, failures: list[str]) -> None:
@@ -129,6 +138,10 @@ def main() -> int:
         if ter_due(before, a.force_ter):
             step("ter", lambda: amfi_ter.run(years=1), failures)
         step("metrics", refresh_fund_metrics, failures)
+        if holdings_due(before):
+            from fundsense.ingest import portfolios
+            # AMC websites are often slow or change paths; a miss here is logged but doesn't fail the run
+            step("portfolio_holdings", lambda: portfolios.run(), [])
 
         after = snapshot()
         summary = (f"NAV {before['nav']} -> {after['nav']}, TRI {before['tri']} -> {after['tri']}, "

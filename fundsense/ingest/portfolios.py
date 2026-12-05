@@ -13,12 +13,14 @@ import argparse
 import calendar
 import difflib
 import io
+import json
 import logging
 import re
 import zipfile
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pandas as pd
 import yaml
@@ -219,7 +221,35 @@ def load_config() -> dict:
     return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
 
 
-def store(conn, code: int, holdings: list[Holding], as_of: date, url: str) -> int:
+def _walk(obj):
+    if isinstance(obj, dict):
+        yield obj
+        for x in obj.values():
+            yield from _walk(x)
+    elif isinstance(obj, list):
+        for x in obj:
+            yield from _walk(x)
+
+
+def listing_files(c, spec: dict, v: dict, mine: list[dict], strip_words: list[str]) -> dict[str, int]:
+    """AMCs that publish one file per scheme behind a JSON listing: {file url: our scheme code} for this month."""
+    body = json.loads(json.dumps(spec.get("body") or {}))
+    r = c.post(spec["url"], json=body) if spec.get("method", "POST").upper() == "POST" else c.get(spec["url"])
+    data = r.json()
+    if isinstance(data, dict) and isinstance(data.get("d"), str):
+        data = json.loads(data["d"])
+    want = f"{v['Month']} {v['year']}".lower()
+    titles: dict[str, str] = {}
+    for d in _walk(data):
+        t, u = d.get(spec.get("title_key", "Title")), d.get(spec.get("url_key", "URL"))
+        if isinstance(t, str) and isinstance(u, str) and want in t.lower() and FILE_LINK.match(urljoin(spec["url"], u)):
+            name = re.split(r"\bfor\b", t, maxsplit=1, flags=re.I)[-1]
+            titles[name.strip()] = urljoin(spec["url"], u)
+    mapping = match_schemes(list(titles), mine, strip_words)
+    return {titles[t]: code for t, code in mapping.items()}
+
+
+def store(conn,code: int, holdings: list[Holding], as_of: date, url: str) -> int:
     rows = {}
     for h in holdings:
         rows[h.isin] = (code, h.as_of or as_of, h.isin, h.instrument, h.industry, h.weight, url)
@@ -266,6 +296,13 @@ def run(month: date | None = None, only: str | None = None) -> dict:
                         urls += list(dict.fromkeys(FILE_LINK.findall(r.text.replace("\\/", "/"))))
                     except Exception as e:
                         errors.append(f"{type(e).__name__} {spec['json']}: {str(e)[:120]}")
+                url_code: dict[str, int] = {}
+                if spec.get("listing"):
+                    try:
+                        url_code = listing_files(c, spec["listing"], v, mine, spec.get("strip_words", []))
+                        urls += list(url_code)
+                    except Exception as e:
+                        errors.append(f"{type(e).__name__} listing: {str(e)[:120]}")
                 for url in urls:
                     try:
                         r = c.get(url, headers=spec.get("headers") or {})
@@ -285,7 +322,7 @@ def run(month: date | None = None, only: str | None = None) -> dict:
                 mapping = match_schemes(titles, mine, spec.get("strip_words", []))
                 by_code: dict[int, list] = {}
                 for h, url in holdings:
-                    code = mapping.get(h.scheme_title)
+                    code = url_code.get(url) or mapping.get(h.scheme_title)
                     if code:
                         by_code.setdefault(code, []).append((h, url))
                 with connect() as conn:

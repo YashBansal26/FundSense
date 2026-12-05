@@ -40,6 +40,11 @@ question ─► precheck (advice / prediction / injection) ─► planner (LLM, 
 | Expense ratios (Direct plan, month-end) | AMFI TER page, monthly .xlsx export; matched by scheme name (AMFI TER data has no ISIN) | `ingest/amfi_ter.py` |
 | Benchmarks | niftyindices.com Total Return Index history | `ingest/nifty.py` |
 | SIDs/KIMs (30 funds, 36 PDFs) | Official AMC PDFs, listed in `data/documents.yaml` | `ingest/documents.py` |
+| Stock holdings (monthly) | Each AMC's SEBI monthly portfolio disclosure (.xlsx/.xls/.zip), listed in `data/portfolios.yaml` | `ingest/portfolios.py` |
+
+Holdings are loaded for PPFAS, SBI, Nippon India, UTI, HDFC and Mirae Asset (45 of 150 funds). The other
+AMCs publish behind pages or links that couldn't be fetched automatically yet; add an entry to
+`data/portfolios.yaml` (URL template, per-scheme files, a JSON API or a JSON file listing) to cover more.
 
 The universe (AMCs, categories, category benchmark mapping) is configured in
 `fundsense/ingest/universe.yaml`. Benchmarks are **category-level Nifty TRI proxies**, not necessarily
@@ -53,6 +58,12 @@ risk-free rate comes from `RISK_FREE_RATE` (set it to the current RBI 91-day T-b
 with every result. `tests/test_metrics.py` checks formulas on closed-form cases;
 `tests/test_metrics_realdata.py` cross-checks every loaded fund against an independent implementation
 in `eval/ground_truth.py`.
+
+**Rolling returns**: every daily trailing 1/3/5-year window, annualised, with min/median/max, share of
+positive windows and share that beat the benchmark TRI over the same dates (`fund_rolling` table).
+**SIP backtest**: monthly installments at the day's NAV (or the next one), the same cash flows into the
+benchmark TRI, XIRR on a 365-day year. **Overlap**: the sum over common ISINs of the smaller weight in
+each fund (`fundsense/holdings.py`).
 
 ## Safety layer
 
@@ -96,7 +107,20 @@ A Next.js front end on top of the same API. It proxies `/api/*` to the backend s
 | `/ask` | Chat with the agent: markdown answers and tables, citation chips that open the SID/KIM PDF at the cited page, a number-check stamp, and a "show the work" panel with the trace, SQL and tool output |
 | `/compare` | Up to four funds: growth of ₹10,000 vs benchmark TRI, drawdown ("pain") chart, scorecard with the best value per metric. The selection lives in the URL, so a comparison can be shared |
 | `/constellation` | Risk vs return star map: volatility vs CAGR, star size by Sharpe, equal-Sharpe rays from the risk-free rate, category highlight, fund search, table view |
-| `/funds`, `/funds/[code]` | Sortable directory, and a page per fund with metric tiles, NAV vs benchmark, underwater chart and its SID/KIM links |
+| `/funds`, `/funds/[code]` | Sortable directory, and a page per fund with metric tiles, NAV vs benchmark, underwater chart, rolling-return consistency, top holdings and sectors, and its SID/KIM links |
+| `/sip` | SIP backtest on real NAVs: amount, start month, final value, XIRR, month-by-month chart against the benchmark TRI |
+| `/overlap` | Two or three funds: overlap %, common stocks with each fund's weight, which AMCs' disclosures are loaded |
+| `/evals` | Public evaluation results against the baseline, plus live latency, token and cost figures from `/stats` |
+
+The agent also answers in Hindi and Hinglish: questions are translated for planning, every number still
+comes from a tool, and the answer comes back in the user's language.
+
+### Observability
+
+Every `/ask` call is logged to `ask_log` with latency, tokens and an estimated cost (list prices in
+`fundsense/observability.py`, overridable with `LLM_PRICES`). `GET /stats` serves the aggregates. Tracing
+to Langfuse is optional: set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (free account at
+cloud.langfuse.com) and each answer is sent as a trace over OTLP; with the keys empty nothing is sent.
 
 ```bash
 cd web
@@ -161,6 +185,7 @@ setup and a hand-checked list of every miss.
   exact when re-run (see `eval/RESULTS.md`).
 * Retrieval can miss a table split across chunks: the Parag Parikh Flexi Cap fund-manager question
   returns an incomplete list.
+* Holdings and overlap cover 6 of 19 AMCs (see Data sources).
 * Coverage is ~150 Direct Growth equity schemes and 30 funds' SIDs/KIMs; anything else gets an
   "insufficient data" answer.
 * Free-tier LLM quotas (Gemini 500 requests/day for flash-lite) limit how many questions and eval runs
