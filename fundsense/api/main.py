@@ -27,6 +27,15 @@ def _schema() -> None:
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning("migration skipped: %s", e)
+
+
+@app.on_event("startup")
+def _auto_refresh() -> None:
+    # checks now and every few hours; refreshes in the background when the NAVs are behind AMFI
+    from fundsense.ingest.freshness import refresher
+    refresher.start()
+
+
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
@@ -39,9 +48,20 @@ def health():
     try:
         df = query_df("SELECT (SELECT count(*) FROM schemes) AS schemes, (SELECT max(nav_date) FROM nav_history) AS nav_as_of, "
                       "(SELECT count(*) FROM documents) AS documents")
-        return {"status": "ok", **{k: (str(v) if v is not None else None) for k, v in df.iloc[0].items()}}
+        out = {"status": "ok", **{k: (str(v) if v is not None else None) for k, v in df.iloc[0].items()}}
     except Exception as e:
         return {"status": "degraded", "error": str(e)[:200]}
+    from fundsense.ingest.freshness import expected_nav_date, refresher
+    out["expected_nav"] = expected_nav_date().isoformat()
+    out["stale"] = out.get("nav_as_of") is not None and out["nav_as_of"] < out["expected_nav"]
+    try:  # ingestion_log is not granted to the read-only role
+        last = query_df("SELECT max(ran_at) AS t FROM ingestion_log WHERE job = 'daily_refresh' AND status = 'ok'",
+                        readonly=False).iloc[0]["t"]
+        out["last_refresh"] = None if last is None or pd.isna(last) else pd.Timestamp(last).isoformat()
+    except Exception:
+        out["last_refresh"] = None
+    out.update(refresher.status())
+    return out
 
 
 @app.post("/ask")

@@ -285,8 +285,33 @@ for the API, and Neon's free 0.5 GB of storage (the database uses about 90 MB).
 
 ### Daily data refresh
 
-`.github/workflows/refresh.yml` runs `python -m fundsense.ingest.daily` at 23:45 IST (after AMFI publishes the
-day's NAVs) and again at 07:00 IST for late publications. It refreshes the scheme list, NAVs, Nifty TRI,
+Nobody has to run anything: the data is refreshed in three independent ways.
+
+1. **The API refreshes itself.** On start-up and every 3 hours, `fundsense/ingest/freshness.py` compares the
+   latest NAV date in the database with the latest one AMFI should have published (the previous weekday, or
+   today after 11 PM IST). If the data is behind, it runs the incremental refresh below in a background thread:
+   one at a time, never blocking requests, at most once every 90 minutes if nothing new turns up. On Render's
+   free plan the API sleeps when idle, so the first visit after a sleep wakes it and triggers the check.
+   `/health` reports `nav_as_of`, `expected_nav`, `stale`, `last_refresh` and `refreshing`, and the web app and
+   Streamlit sidebar show them. Turn it off with `AUTO_REFRESH=0`.
+2. **GitHub Actions.** `.github/workflows/refresh.yml` runs the same refresh at five times between 23:45 and
+   10:00 IST. GitHub often starts scheduled runs hours late (6–8 hours in December 2026), which is why the data
+   could still show Friday's NAVs on a Tuesday morning; the extra slots and the API's own check cover that.
+3. **On a local PC.** `scripts/refresh.ps1` starts Docker Desktop and the `fundsense-db` container if needed,
+   runs the refresh and logs to `logs/refresh.log`. Register it once as a scheduled task (daily at 11:30 PM,
+   at log-on, and as soon as possible after a missed run):
+
+   ```powershell
+   $a = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PWD\scripts\refresh.ps1`""
+   $t = @((New-ScheduledTaskTrigger -Daily -At 11:30PM), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+   $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+   Register-ScheduledTask -TaskName "FundSense data refresh" -Action $a -Trigger $t -Settings $s
+   ```
+
+   (run from the project folder; remove it with `Unregister-ScheduledTask "FundSense data refresh"`). A locally
+   running API also refreshes itself as in (1).
+
+The refresh itself (`python -m fundsense.ingest.daily`) refreshes the scheme list, NAVs, Nifty TRI,
 expense ratios when a new month is due, and recomputes `fund_metrics` and `fund_rolling`. From the 8th of each
 month until last month's portfolios are in, it also tries to load stock holdings; a failure there is logged and
 does not fail the run. Every loader upserts and restarts from its
@@ -294,9 +319,8 @@ latest stored date minus 7 days, so it is safe to re-run and it catches up after
 as a workflow artifact, and a summary row is written to `ingestion_log` (`job = 'daily_refresh'`).
 
 * Run it by hand: GitHub → Actions → Daily data refresh → Run workflow (tick "Also reload expense ratios" to force TER).
-* Locally: `python -m fundsense.ingest.daily` (log in `logs/daily_refresh.log`). The workflow writes to the
-  database in the `DATABASE_URL` secret, so a local database is only refreshed by running this yourself (or from a
-  Windows scheduled task).
+* Locally by hand: `python -m fundsense.ingest.daily` (log in `logs/daily_refresh.log`). The workflow writes to the
+  database in the `DATABASE_URL` secret, not to a local database.
 * Turn it off: Actions → Daily data refresh → ⋯ → Disable workflow.
 * GitHub pauses scheduled workflows in repositories with no activity for 60 days; re-enable it there if that happens.
 

@@ -35,9 +35,20 @@ export default function Nav() {
           </Link>
         ))}
       </div>
-      <div className="nav-status" title={health.data?.error ?? health.error ?? ""}>
+      <div
+        className="nav-status"
+        title={
+          health.data?.error ??
+          health.error ??
+          (health.data?.last_refresh ? `Last refreshed ${new Date(health.data.last_refresh).toLocaleString("en-IN")}` : "")
+        }
+      >
         <span className={`dot ${health.loading ? "" : ok ? "ok" : "bad"}`} />
-        {health.loading ? "connecting" : ok ? `NAV ${fmtDate(health.data?.nav_as_of)}` : "API offline"}
+        {health.loading
+          ? "connecting"
+          : ok
+            ? `NAV ${fmtDate(health.data?.nav_as_of)}${health.data?.refreshing ? " · updating…" : ""}`
+            : "API offline"}
       </div>
     </nav>
   );

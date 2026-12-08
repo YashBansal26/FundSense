@@ -2,8 +2,14 @@ name: Daily data refresh
 on:
   schedule:
     # AMFI publishes the day's NAVs by about 11 PM IST; Nifty TRI comes out earlier in the evening.
-    - cron: "15 18 * * *"   # 23:45 IST, picks up today's NAVs
-    - cron: "30 1 * * *"    # 07:00 IST, catches NAVs that AMFI published late
+    # GitHub often starts scheduled runs hours late (6-8 h seen in Dec 2026) and sometimes drops them,
+    # so there are several slots; each run is incremental and a no-op once the data is current.
+    # The API also refreshes on its own when it finds the data behind (fundsense/ingest/freshness.py).
+    - cron: "15 18 * * *"   # 23:45 IST
+    - cron: "15 20 * * *"   # 01:45 IST
+    - cron: "15 22 * * *"   # 03:45 IST
+    - cron: "30 1 * * *"    # 07:00 IST
+    - cron: "30 4 * * *"    # 10:00 IST
   workflow_dispatch:
     inputs:
       force_ter:

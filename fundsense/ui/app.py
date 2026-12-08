@@ -31,6 +31,10 @@ st.caption("Answers from AMFI NAV/TER data, Nifty TRI benchmarks and official SI
 try:
     h = api_get("/health")
     st.sidebar.write(f"**Data:** {h.get('schemes')} schemes · NAV as of {h.get('nav_as_of')} · {h.get('documents')} documents")
+    if h.get("last_refresh"):
+        st.sidebar.caption(f"Last refreshed {pd.Timestamp(h['last_refresh']).tz_convert('Asia/Kolkata'):%d %b %Y, %H:%M} IST")
+    if h.get("refreshing"):
+        st.sidebar.info("Fetching the latest NAVs from AMFI in the background; reload in a few minutes.")
 except Exception as e:
     st.sidebar.error(f"API unavailable: {e}")
 

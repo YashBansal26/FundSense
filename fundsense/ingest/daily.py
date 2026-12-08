@@ -110,6 +110,11 @@ def main() -> int:
     ap.add_argument("--force-ter", action="store_true")
     a = ap.parse_args()
     setup_logging()
+    return run_refresh(a.force_ter)
+
+
+def run_refresh(force_ter: bool = False) -> int:
+    """One incremental refresh. 0 = ok, 1 = a step failed. Used by the CLI and the API's auto-refresh."""
     if not acquire_lock():
         log.info("another refresh is already running; exiting")
         return 0
@@ -135,7 +140,7 @@ def main() -> int:
 
         step("nav_history", navs, failures)
         step("nifty_tri", nifty.run, failures)
-        if ter_due(before, a.force_ter):
+        if ter_due(before, force_ter):
             step("ter", lambda: amfi_ter.run(years=1), failures)
         step("metrics", refresh_fund_metrics, failures)
         if holdings_due(before):

@@ -87,6 +87,7 @@ export default function Home() {
         <div className="hero-inner">
           <p className="eyebrow rise">
             <b>●</b> Live on AMFI data · NAV as of {health.data?.nav_as_of ? fmtDate(health.data.nav_as_of) : "…"}
+            {health.data?.refreshing ? " · fetching the latest NAVs…" : ""}
           </p>
           <h1 className="display rise d1">
             Mutual funds,

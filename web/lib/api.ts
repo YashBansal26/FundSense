@@ -15,6 +15,10 @@ export type Health = {
   nav_as_of?: string;
   documents?: string;
   error?: string;
+  expected_nav?: string;
+  stale?: boolean;
+  last_refresh?: string | null;
+  refreshing?: boolean;
 };
 
 export type ScatterPoint = {
